@@ -1,19 +1,13 @@
 from pathlib import Path
 import hashlib
 import os
-import sys
-import tempfile
-from urllib.request import urlopen
+import subprocess
 
-base="https://github.com/harshach/Capu-Releases/releases/download/v0.8.70/"
-name="Capu-0.8.70-windows-x64-setup.exe"
-sums=urlopen(base+"SHA256SUMS", timeout=60).read().decode("utf-8").splitlines()
-expected,= (line.split("  ",1)[0] for line in sums if line.endswith("  "+name))
-path=Path(os.environ["RUNNER_TEMP"])/name
-h=hashlib.sha256()
-with urlopen(base+name, timeout=120) as response, path.open("wb") as out:
-    while chunk:=response.read(1024*1024):
-        h.update(chunk)
-        out.write(chunk)
-if expected!=h.hexdigest(): raise RuntimeError("Release checksum mismatch")
-print(f"{path.name} SHA256 {h.hexdigest()}")
+root=Path(os.environ["RUNNER_TEMP"])
+receipt="8618b32ebf6c-arm64.sha256"
+name="Capu-0.8.70-windows-arm64-setup.exe"
+subprocess.run(["gh","release","download","windows-0.8.70-workspace-validation","-R",os.environ["GITHUB_REPOSITORY"],"--pattern",name,"--pattern",receipt,"--dir",str(root)],check=True)
+with (root/name).open("rb") as stream:
+    digest=hashlib.file_digest(stream,"sha256").hexdigest()
+assert (root/receipt).read_text().strip()==digest+"  "+name
+print(f"{name} SHA256 {digest}")
