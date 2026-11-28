@@ -117,6 +117,10 @@ class DCLogic {
 const component = new Component();
 const heroMessages = [], looksMessages = [];
 let view = component.renderVals();
+for (const arch of ["x64", "arm64"]) {
+  const link = view.downloads.find(row => row.t.toLowerCase() === "windows 11 · " + arch);
+  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/v0.8.70/Capu-0.8.70-windows-" + arch + "-setup.exe");
+}
 assert.equal(view.heroSrc, window.__resources.appCanvas + '#bare=1');
 assert.equal(view.heroLooks.find(option => option.selected).t, 'Liquid Glass');
 assert.equal(view.lookOpts.find(option => option.selected).t, 'Tinted');

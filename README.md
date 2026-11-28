@@ -1,6 +1,8 @@
 # Capu website
 
-The capu.ai marketing site follows the supplied **Capu Website v2 2** design. The static page in `site/` includes interactive feature previews, Classic and Liquid Glass appearance controls, and the Capu and Conductor comparison. The seven feature sections use eight live demo bundles, with the desktop preview also used in the hero and appearance section. The exported runtime and assets are local, so there is no install or build step.
+[Download Capu for Windows, macOS or Linux](https://capu.build/#download) · [Latest GitHub release](https://github.com/harshach/Capu-Releases/releases/latest)
+
+The capu.build marketing site follows the supplied **Capu Website v2 2** design. The static page in `site/` includes interactive feature previews, Classic and Liquid Glass appearance controls, and the Capu and Conductor comparison. The seven feature sections use eight live demo bundles, with the desktop preview also used in the hero and appearance section. The exported runtime and assets are local, so there is no install or build step.
 
 ## Preview
 
@@ -41,6 +43,6 @@ If you use `www`, point its CNAME record to `harshach.github.io`. After GitHub i
 
 ## Downloads
 
-The hero's **Download for Mac** link and all three download cards open the [latest GitHub release](https://github.com/harshach/Capu-Releases/releases/latest). GitHub keeps this destination current as new versions are published.
+The hero's **Download for Mac** link and the platform download cards open the [latest GitHub release](https://github.com/harshach/Capu-Releases/releases/latest). GitHub keeps this destination current as new versions are published.
 
-The release includes Mac downloads for Apple silicon on macOS 27+, and Linux tarballs and Arch packages. The iPhone card points to the release notes for TestFlight information. No public TestFlight invitation or App Store link is configured.
+The release includes Mac downloads for Apple silicon on macOS 27+, Linux tarballs and Arch packages, and Windows 11 installers for x64 and ARM64. Windows buttons download each architecture directly and update when the latest release has both installers. The iPhone card points to the release notes for TestFlight information. No public TestFlight invitation or App Store link is configured.
