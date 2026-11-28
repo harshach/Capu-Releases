@@ -3,7 +3,7 @@ on:
   push:
     branches: [verify/windows-0.8.72-workspace]
 permissions:
-  contents: read
+  contents: write
 jobs:
   setup:
     name: ${{ matrix.platform }}
