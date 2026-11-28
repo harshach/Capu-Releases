@@ -1,19 +1,23 @@
 name: Pair released Windows and Linux desktops
 on:
   push:
-    branches: [verify/windows-linux-pairing-0.8.70]
+    branches: [verify/windows-linux-pairing-0.8.71]
 permissions:
   contents: read
   actions: read
 jobs:
   windows:
     name: Windows Controller
-    runs-on: windows-2025
+    runs-on: windows-11-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          architecture: arm64
+          python-version: '3.13'
       - name: Create a one-run encryption key for the invitation
         shell: bash
         run: |
@@ -28,7 +32,7 @@ jobs:
       - name: Install from the standard Windows download and open Home
         shell: powershell
         run: |
-          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.70-windows-x64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
+          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.71-windows-arm64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
       - name: Receive the fixture invitation
         shell: bash
         env:
@@ -49,7 +53,7 @@ jobs:
           retention-days: 2
   linux:
     name: Linux Host
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
@@ -61,7 +65,7 @@ jobs:
           set -eu
           stage="$RUNNER_TEMP/linux"
           mkdir -p "$stage" "$RUNNER_TEMP/payload"
-          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.70-windows-x64-setup.exe" >/dev/null
+          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.71-windows-arm64-setup.exe" >/dev/null
           payload=$(find "$stage" -name capu-linux.tar.gz -print -quit)
           tar -xzf "$payload" -C "$RUNNER_TEMP/payload"
           python3 scripts/release-fixture.py "$RUNNER_TEMP/payload/capu" "$RUNNER_TEMP/ticket"

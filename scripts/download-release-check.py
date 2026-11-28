@@ -5,8 +5,8 @@ import sys
 import tempfile
 from urllib.request import urlopen
 
-base="https://github.com/harshach/Capu-Releases/releases/download/v0.8.70/"
-name="Capu-0.8.70-windows-x64-setup.exe"
+base="https://github.com/harshach/Capu-Releases/releases/download/v0.8.71/"
+name="Capu-0.8.71-windows-arm64-setup.exe"
 sums=urlopen(base+"SHA256SUMS", timeout=60).read().decode("utf-8").splitlines()
 expected,= (line.split("  ",1)[0] for line in sums if line.endswith("  "+name))
 path=Path(os.environ["RUNNER_TEMP"])/name

@@ -4,7 +4,9 @@ param(
     [Parameter(Mandatory)][string] $Installer,
     [string] $ScreenshotDirectory,
     [switch] $InstallAndOpen,
-    [switch] $CheckRecovery
+    [switch] $CheckRecovery,
+    [switch] $ExpectReadyWsl,
+    [string] $ExpectedDistribution
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -256,9 +258,26 @@ try {
     }
     $wizard = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'Set up this PC'
     Assert-SetupChoices $wizard
-    Wait-SetupResult $wizard @('Turn on and continue', 'Install WSL', 'Restart to firmware settings', 'Check again',
-        'Set up Linux', 'Open Storage settings', 'Open Windows Update', 'Try again', 'Restart now', 'Open Capu')
+    if ($ExpectReadyWsl -or $ExpectedDistribution) {
+        Wait-SetupResult $wizard @('WSL is installed')
+        Wait-SetupResult $wizard @('Set up Linux')
+    } else {
+        Wait-SetupResult $wizard @('Turn on and continue', 'Install WSL', 'Restart to firmware settings',
+            'WSL did not respond', 'Windows could not start the Linux virtual machine', 'Set up Linux',
+            'Open Storage settings', 'Open Windows Update', 'Restart now', 'Open Capu')
+    }
     Assert-Rendered $wizard 'linux-setup.png'
+    if ($ExpectedDistribution) {
+        Wait-SetupResult $wizard @('Use an existing distribution')
+        Invoke-Button $wizard 'Use an existing distribution'
+        Wait-SetupResult $wizard @('Use this distribution')
+        $picker = $wizard.FindFirst($descendants, [System.Windows.Automation.PropertyCondition]::new(
+            $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox))
+        $selection = $picker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).GetCurrentSelection()
+        if (!($selection | Where-Object { $_.Current.Name -eq ("$ExpectedDistribution " + [char]0xb7 + ' WSL 2') })) {
+            throw "The existing WSL 2 distribution '$ExpectedDistribution' was not selected."
+        }
+    }
     Invoke-Button $wizard 'Workspace tools'
     $toolsPage = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'GitHub CLI (gh)'
     Wait-SetupResult $toolsPage @('Waiting for a workspace')
