@@ -1,0 +1,83 @@
+name: Pair released Windows and Linux desktops
+on:
+  push:
+    branches: [verify/windows-linux-pairing-0.8.70]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    name: Windows Controller
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create a one-run encryption key for the invitation
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          openssl req -new -x509 -newkey rsa:3072 -nodes -keyout recipient-key.pem -out recipient.crt -days 1 -subj '//CN=Release check' 2>/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recipient-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/recipient.crt
+          retention-days: 1
+      - run: python scripts/download-release-check.py
+      - name: Install from the standard Windows download and open Home
+        shell: powershell
+        run: |
+          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.70-windows-x64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
+      - name: Receive the fixture invitation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/await-release-artifact.py invite
+          cd "$RUNNER_TEMP"
+          openssl cms -decrypt -binary -inform DER -in invitation.cms -recip recipient.crt -inkey recipient-key.pem -out ticket
+      - name: Pair from Home, create a session and inspect the shared workspace
+        shell: powershell
+        run: |
+          & .\scripts\pair-released-ui.ps1 -TicketPath "$env:RUNNER_TEMP\ticket"
+  linux:
+    name: Linux Host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/download-release-check.py
+      - name: Start the release's Linux Host in a disposable account home
+        run: |
+          set -eu
+          stage="$RUNNER_TEMP/linux"
+          mkdir -p "$stage" "$RUNNER_TEMP/payload"
+          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.70-windows-x64-setup.exe" >/dev/null
+          payload=$(find "$stage" -name capu-linux.tar.gz -print -quit)
+          tar -xzf "$payload" -C "$RUNNER_TEMP/payload"
+          python3 scripts/release-fixture.py "$RUNNER_TEMP/payload/capu" "$RUNNER_TEMP/ticket"
+      - name: Encrypt the single-use invitation for this Windows worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/await-release-artifact.py recipient
+          cd "$RUNNER_TEMP"
+          openssl cms -encrypt -binary -aes-256-cbc -in ticket -outform DER -out invitation.cms recipient.crt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: invite-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/invitation.cms
+          retention-days: 1
+      - name: Keep the disposable Host available to Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 100); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name=="Windows Controller") | .status')
+            if [ "$status" = completed ]; then exit 0; fi
+            sleep 6
+          done
+          exit 1
