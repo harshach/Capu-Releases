@@ -27,8 +27,8 @@ jobs:
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
           $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
-          $receipt = '2765a836efbb-' + $env:ARCH + '.sha256'
-          $tag = 'windows-0.8.70-validation'
+          $receipt = '8618b32ebf6c-' + $env:ARCH + '.sha256'
+          $tag = 'windows-0.8.70-workspace-validation'
           $names = @()
           for ($attempt = 0; $attempt -lt 64; $attempt++) {
             $assets = gh release view $tag -R $env:GITHUB_REPOSITORY --json assets
