@@ -1,80 +1,81 @@
-name: Verify installed WSL detection
+name: Verify Windows WSL release
 on:
   push:
     branches: [verify/windows-wsl-readiness-0.8.71]
 permissions:
   contents: write
 jobs:
-  detection:
+  setup:
+    name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { arch: x64, wizardDigest: 33caed73ee2be0ed954ff6a3567db0b1de3b479618b93a6e201cac6d50ce804f, runner: windows-2025, msiDigest: 2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa }
-          - { arch: arm64, wizardDigest: f88cf816813ac16524c7a932ea600d642d9a95a321f588a7a41306bc0f54a6dd, runner: windows-11-arm, msiDigest: 0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157 }
+          - { arch: x64, runner: windows-2025, platform: Windows x64 }
+          - { arch: arm64, runner: windows-11-arm, platform: Windows 11 ARM64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 24
+    timeout-minutes: 27
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Reproduce the released setup check
+      - name: Download and verify the exact Windows installer
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
-        run: |
-          $file = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
-          $base = "https://github.com/harshach/Capu-Releases/releases/download/v0.8.70"
-          curl.exe -fsSL "$base/$file" -o "$env:RUNNER_TEMP\$file"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $sum = (Get-FileHash "$env:RUNNER_TEMP\$file").Hash.ToLowerInvariant()
-          $manifest = (Invoke-RestMethod "$base/SHA256SUMS").Split([char]10)
-          if ($manifest -notcontains "$sum  $file") { throw 'Published checksum mismatch.' }
-          & 7z x -y "-o$env:RUNNER_TEMP\package" "$env:RUNNER_TEMP\$file" | Out-Null
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $app = (Get-ChildItem "$env:RUNNER_TEMP\package" -Recurse -Filter host-payload.json | Select-Object -First 1).Directory.FullName
-          $exe = Join-Path $app 'CapuSetupUI.exe'
-          "SETUP_EXE=$exe" >> $env:GITHUB_ENV
-          python .\scripts\read-setup-probe.py "$exe"
-      - name: Test the corrected setup before installing any Linux distribution
-        shell: pwsh
-        env:
           GH_TOKEN: ${{ github.token }}
-          ARCH: ${{ matrix.arch }}
         run: |
-          $name = "CapuSetupUI-$env:ARCH.exe"
-          gh release download windows-0.8.71-validation -R $env:GITHUB_REPOSITORY -p $name -D $env:RUNNER_TEMP
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ((Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash -ne "${{ matrix.wizardDigest }}") { throw "Unexpected preview digest" }
-          Copy-Item (Join-Path $env:RUNNER_TEMP $name) $env:SETUP_EXE -Force
-          if ($env:ARCH -eq 'arm64') { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode missing }
-          else { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready }
-      - name: Check the installed Microsoft WSL package
+          $name = "Capu-0.8.71-windows-$env:ARCH-setup.exe"
+          $tag = 'windows-0.8.71-validation'
+          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p "$name.sha256" -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Could not download the staged installer.' }
+          $sum = (Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash.ToLowerInvariant()
+          if ((Get-Content "$env:RUNNER_TEMP\$name.sha256").Trim() -ne "$sum  $name") { throw 'Installer checksum mismatch.' }
+          "INSTALLER=$env:RUNNER_TEMP\$name" >> $env:GITHUB_ENV
+          Write-Host "$name SHA256 $sum"
+      - name: Install Capu through its visible wizard and open Home
+        shell: powershell
+        run: |
+          & .\scripts\check-windows-display.ps1 -Installer $env:INSTALLER -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -CheckRecovery -InstallAndOpen -ExpectReadyWsl:("${{ matrix.arch }}" -eq 'x64')
+          $reg=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
+          $exe=Join-Path (Join-Path $reg.InstallLocation $reg.BuildFolder) CapuSetupUI.exe
+          if (!(Test-Path $exe)) { throw 'The installed setup helper is missing.' }
+          "SETUP_EXE=$exe" | Out-File -Encoding UTF8 -Append $env:GITHUB_ENV
+      - name: Verify older inbox WSL, unavailable telemetry and explicit platform errors
         shell: pwsh
-        env:
-          ARCH: ${{ matrix.arch }}
-          MSI_SUM: ${{ matrix.msiDigest }}
+        run: python .\scripts\read-setup-probe.py "$env:SETUP_EXE" --cases
+      - name: Install Microsoft WSL on the clean Windows 11 ARM64 runner
+        if: matrix.arch == 'arm64'
+        shell: pwsh
         run: |
-          if($env:ARCH -eq 'x64') {
-            & wsl.exe --version
-            if ($LASTEXITCODE) { throw 'The x64 runner should already have Microsoft WSL installed.' }
-            return
-          }
-          $name = "wsl.3.0.5.0.$env:ARCH.msi"
+          .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode missing
+          $name = 'wsl.3.0.5.0.arm64.msi'
           $path = Join-Path $env:RUNNER_TEMP $name
           curl.exe -fsSL "https://github.com/microsoft/WSL/releases/download/3.0.5/$name" -o "$path"
-          if ($LASTEXITCODE -or (Get-FileHash $path).Hash -ne $env:MSI_SUM) { throw 'Microsoft WSL download failed.' }
+          if ($LASTEXITCODE -or (Get-FileHash $path).Hash -ne '0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157') { throw 'Microsoft WSL download failed.' }
           $result = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/i', $path, '/qn', '/norestart')
-          if ($result.ExitCode -notin 0,3010,1638) { throw "WSL installer exited with $($result.ExitCode)" }
-          Write-Host "Microsoft WSL installer exit $($result.ExitCode)"
-          Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" | Select-Object Name, InstallState
-          python .\scripts\read-setup-probe.py $env:SETUP_EXE
-      - name: Open the managed Ubuntu setup in the installed WSL
+          if ($result.ExitCode -notin 0,3010) { throw "Microsoft WSL installer returned $($result.ExitCode)" }
+      - name: Recognize WSL, prepare Ubuntu and inspect and configure workspace tools
+        shell: powershell
         env:
           CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
-        shell: powershell
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
-      - name: Discover the existing registered WSL 2 distribution
+      - name: Recognize the default Ubuntu distribution that already exists on this PC
         if: matrix.arch == 'x64'
         shell: powershell
-        run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready -ExpectedDistribution Capu
+        run: |
+          $base=Get-ChildItem "$env:LOCALAPPDATA\Capu\WSL" -Filter 'ubuntu-*.tar.gz' | Select-Object -First 1
+          if (!$base) { throw 'Managed Ubuntu root filesystem is missing.' }
+          $dir=Join-Path $env:RUNNER_TEMP 'existing-ubuntu'
+          [void](New-Item -ItemType Directory $dir)
+          & wsl.exe --import Ubuntu-Existing-PC $dir $base.FullName --version 2
+          if ($LASTEXITCODE) { throw 'Could not import the independent Ubuntu distribution.' }
+          & wsl.exe --set-default Ubuntu-Existing-PC
+          if ($LASTEXITCODE) { throw 'Could not select the independent Ubuntu distribution.' }
+          .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready -ExpectedDistribution Ubuntu-Existing-PC
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wsl-${{ matrix.arch }}
+          path: ${{ runner.temp }}/wsl-images
+          retention-days: 3
