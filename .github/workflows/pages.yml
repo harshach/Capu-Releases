@@ -16,10 +16,21 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      pages_artifact: ${{ steps.package.outputs.name }}
     steps:
       - uses: actions/checkout@v6
       - name: Check the website
         run: python3 scripts/check_site.py
+      - name: Name the site package
+        id: package
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.package.outputs.name != ''
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: site
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -32,11 +43,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.check.outputs.pages_artifact }}
