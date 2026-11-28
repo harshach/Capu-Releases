@@ -1,9 +1,9 @@
-name: Verify Windows WSL release
+name: Install the public Windows WSL release
 on:
   push:
-    branches: [verify/windows-wsl-readiness-0.8.71]
+    branches: [verify/public-wsl-0.8.71]
 permissions:
-  contents: write
+  contents: read
 jobs:
   setup:
     name: ${{ matrix.platform }}
@@ -23,14 +23,13 @@ jobs:
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           $name = "Capu-0.8.71-windows-$env:ARCH-setup.exe"
-          $tag = 'windows-0.8.71-validation'
-          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p "$name.sha256" -D $env:RUNNER_TEMP
-          if ($LASTEXITCODE) { throw 'Could not download the staged installer.' }
+          $base = 'https://github.com/harshach/Capu-Releases/releases/download/v0.8.71'
+          Invoke-WebRequest "$base/$name" -OutFile (Join-Path $env:RUNNER_TEMP $name)
           $sum = (Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash.ToLowerInvariant()
-          if ((Get-Content "$env:RUNNER_TEMP\$name.sha256").Trim() -ne "$sum  $name") { throw 'Installer checksum mismatch.' }
+          $manifest = (Invoke-RestMethod "$base/SHA256SUMS").Split([char]10)
+          if ($manifest -notcontains "$sum  $name") { throw 'Published installer checksum mismatch.' }
           "INSTALLER=$env:RUNNER_TEMP\$name" >> $env:GITHUB_ENV
           Write-Host "$name SHA256 $sum"
       - name: Install Capu through its visible wizard and open Home
