@@ -104,12 +104,12 @@ function Assert-Rendered($window, $fileName) {
                 [void]$colors.Add($bitmap.GetPixel($x, $y).ToArgb())
             }
         }
-        if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors appeared in $fileName." }
-        Write-Host "$fileName rendered with $($colors.Count) sampled screen colors."
         if ($ScreenshotDirectory) {
             [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
             $bitmap.Save((Join-Path $ScreenshotDirectory $fileName), [Drawing.Imaging.ImageFormat]::Png)
         }
+        if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors appeared in $fileName." }
+        Write-Host "$fileName rendered with $($colors.Count) sampled screen colors."
     } finally {
         $graphics.Dispose()
         $bitmap.Dispose()

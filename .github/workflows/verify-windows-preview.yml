@@ -24,8 +24,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
         run: |
-          gh release download windows-0.8.69-workspaces.2 -R "$env:GITHUB_REPOSITORY" -p "test-installation-$env:ARCH.exe" -D "$env:RUNNER_TEMP\capu-download"
+          gh release download windows-0.8.69-workspaces.2 -R "$env:GITHUB_REPOSITORY" -p "*-windows-$env:ARCH-*-setup.exe" -p SHA256SUMS -D "$env:RUNNER_TEMP\capu-download"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $dir = "$env:RUNNER_TEMP\capu-download"
+          $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
+          $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
+          if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
+            throw 'The installer does not match the published checksum.'
+          }
+          Write-Host "$($installer.Name) SHA256 $sum"
       - name: Install Capu and open machine pairing
         shell: powershell
         run: |
