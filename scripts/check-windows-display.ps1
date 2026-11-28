@@ -127,6 +127,20 @@ function Assert-Rendered($window, $fileName) {
             [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
             $bitmap.Save((Join-Path $ScreenshotDirectory $fileName), [Drawing.Imaging.ImageFormat]::Png)
         }
+        if ($fileName -in @('installer.png', 'installing.png', 'installed.png', 'update.png', 'display-recovery.png')) {
+            foreach ($sample in @(
+                @{ X = 0.03; Y = 0.75; Gray = 28 },
+                @{ X = 0.98; Y = 0.60; Gray = 32 },
+                @{ X = 0.55; Y = 0.022; Gray = 32 }
+            )) {
+                $pixel = $bitmap.GetPixel([int]($sample.X * $bitmap.Width), [int]($sample.Y * $bitmap.Height))
+                if ([Math]::Abs($pixel.R - $sample.Gray) -gt 2 -or
+                    [Math]::Abs($pixel.G - $sample.Gray) -gt 2 -or
+                    [Math]::Abs($pixel.B - $sample.Gray) -gt 2) {
+                    throw "The Capu frame in $fileName has an unexpected rail, panel or title bar at $($sample.X), $($sample.Y): $pixel."
+                }
+            }
+        }
         if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors appeared in $fileName." }
         Write-Host "$fileName rendered with $($colors.Count) sampled screen colors."
     } finally {
@@ -194,6 +208,8 @@ try {
     Assert-Rendered $setup 'installer.png'
     if ($InstallAndOpen) {
         Invoke-Button $setup 'Install'
+        $installing = Wait-Page 'Capu Setup' 'Cancel' 'Installing Capu'
+        Assert-Rendered $installing 'installing.png'
         $finished = Wait-Page 'Capu Setup' 'Finish' 'Capu is installed' 180
         Assert-Rendered $finished 'installed.png'
         Invoke-Button $finished 'Finish'

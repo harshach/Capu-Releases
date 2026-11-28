@@ -1,9 +1,9 @@
-name: Verify Windows preview display
+name: Verify Windows installer display
 on:
   push:
-    branches: [verify/windows-installer-display-0.8.69]
+    branches: [verify/windows-installer-display-0.8.70]
 permissions:
-  contents: read
+  contents: write
 jobs:
   display:
     strategy:
@@ -22,14 +22,13 @@ jobs:
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'windows-0.8.69-workspaces.2'
-          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
-          $name = "Capu-0.8.69-windows-$env:ARCH-workspaces-87a43d04-setup.exe"
-          Invoke-WebRequest "$base/$name" -OutFile (Join-Path $dir $name)
-          Invoke-WebRequest "$base/SHA256SUMS" -OutFile (Join-Path $dir SHA256SUMS)
+          $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
+          gh release download windows-0.8.70-validation -R $env:GITHUB_REPOSITORY -p $name -p SHA256SUMS -D $dir
+          if ($LASTEXITCODE -ne 0) { throw "Unable to download the staged installer." }
           $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
           $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
           if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
