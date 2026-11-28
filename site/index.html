@@ -766,9 +766,9 @@ a { color: #C4B5FD; text-decoration: none; } a:hover { color: #DDD6FE; }
     <div style="position: relative; border-radius: 28px; overflow: hidden; padding: clamp(40px, 6vw, 72px); background: radial-gradient(115% 95% at 28% 12%, #FFFFFF 0%, #F1EEFB 45%, #DCD5F2 100%); color: #17151F; display: flex; align-items: center; gap: 40px; flex-wrap: wrap;">
       <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px;">
         <h2 style="margin: 0; font-size: clamp(36px, 5vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -0.045em; text-wrap: balance;">Give your agents a home.</h2>
-        <p style="margin: 0; font-size: 17px; line-height: 1.55; color: #4A4458; max-width: 520px; text-wrap: pretty;">Install Capu on your Mac, point it at the agents you already use, and pair your iPhone with a code. Your sessions and code stay on your machines.</p>
+        <p style="margin: 0; font-size: 17px; line-height: 1.55; color: #4A4458; max-width: 520px; text-wrap: pretty;">Install Capu on your desktop, connect the agents you already use, and pair your other machines with a code. Your sessions and code stay on your machines.</p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap; padding-top: 6px;">
-          <sc-for list="{{ downloads }}" as="d" hint-placeholder-count="3"><a href="https://github.com/harshach/Capu-Releases/releases/latest" style="{{ d.css }}"><span>{{ d.t }}</span><span style="{{ d.subCss }}">{{ d.sub }}</span></a></sc-for>
+          <sc-for list="{{ downloads }}" as="d" hint-placeholder-count="4"><a href="https://github.com/harshach/Capu-Releases/releases/latest" style="{{ d.css }}"><span>{{ d.t }}</span><span style="{{ d.subCss }}">{{ d.sub }}</span></a></sc-for>
         </div>
       </div>
       <div style="flex: none; margin: 0 auto;">
@@ -991,7 +991,7 @@ class Component extends DCLogic {
         ["Layouts that follow you", "Save a layout once and every session opens with it. Hidden blocks come back next time.", "#FCD34D"],
         ["Updates without the fuss", "A glowing button when a new version is ready, a quick restart, and a friendly note on what changed.", "#5EEAD4"]
       ].map(([t, d, c]) => ({ t, d, bar: "display:block;width:28px;height:4px;border-radius:999px;margin-bottom:8px;background:" + c + ";" })),
-      downloads: [["Download for Mac", "Apple silicon · macOS 27+", true], ["Linux", "tar.gz · Arch packages", false], ["iPhone", "TestFlight · release notes", false]].map(([t, sub, pri]) => ({ t, sub,
+      downloads: [["Download for Mac", "Apple silicon · macOS 27+", true], ["Linux", "tar.gz · Arch packages", false], ["Windows 11", "x64 · ARM64 installers", false], ["iPhone", "TestFlight · release notes", false]].map(([t, sub, pri]) => ({ t, sub,
         css: "min-height:54px;padding:8px 20px;box-sizing:border-box;border-radius:16px;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:15px;font-weight:650;" + (pri ? "background:#17151F;color:#FFFFFF;" : "background:rgba(23,21,31,0.07);color:#17151F;box-shadow:inset 0 0 0 1px rgba(23,21,31,0.12);"),
         subCss: "font-size:12px;font-weight:500;opacity:" + (pri ? 0.65 : 0.6) + ";" }))
     };
