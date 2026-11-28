@@ -3,7 +3,7 @@ on:
   push:
     branches: [verify/windows-installer-display-0.8.69]
 permissions:
-  contents: read
+  contents: write  # GitHub only exposes draft releases to collaborators with push access.
 jobs:
   display:
     strategy:
@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 9
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Download the published installer
         shell: pwsh
         env:
