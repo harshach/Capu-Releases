@@ -47,7 +47,9 @@ $labelFile = Join-Path $env:RUNNER_TEMP 'release-workspace-label'
 python (Join-Path $PSScriptRoot 'release-paired-session.py') $labelFile
 if ($LASTEXITCODE -ne 0) { throw 'The paired session check failed.' }
 $label = [IO.File]::ReadAllText($labelFile)
+Press-Button $rootWindow 'Machines'
 Press-Button $rootWindow $label
+Press-Button $rootWindow 'Settings'
 Press-Button $rootWindow 'Workspace tools'
 $toolWindow = Find-Control $auto::RootElement $child ('Capu ' + [char]0x00b7 + ' Set up') ([Windows.Automation.ControlType]::Window)
 $deadline = [DateTime]::UtcNow.AddSeconds(90)

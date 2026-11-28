@@ -1,7 +1,7 @@
 name: Pair released Windows and Linux desktops
 on:
   push:
-    branches: [verify/windows-linux-pairing-0.8.71]
+    branches: [verify/windows-0.8.72-pairing]
 permissions:
   contents: read
   actions: read
@@ -29,10 +29,12 @@ jobs:
           path: ${{ runner.temp }}/recipient.crt
           retention-days: 1
       - run: python scripts/download-release-check.py
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Install from the standard Windows download and open Home
         shell: powershell
         run: |
-          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.71-windows-arm64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
+          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.72-windows-arm64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
       - name: Receive the fixture invitation
         shell: bash
         env:
@@ -60,12 +62,14 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/download-release-check.py
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Start the release's Linux Host in a disposable account home
         run: |
           set -eu
           stage="$RUNNER_TEMP/linux"
           mkdir -p "$stage" "$RUNNER_TEMP/payload"
-          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.71-windows-arm64-setup.exe" >/dev/null
+          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.72-windows-arm64-setup.exe" >/dev/null
           payload=$(find "$stage" -name capu-linux.tar.gz -print -quit)
           tar -xzf "$payload" -C "$RUNNER_TEMP/payload"
           python3 scripts/release-fixture.py "$RUNNER_TEMP/payload/capu" "$RUNNER_TEMP/ticket"

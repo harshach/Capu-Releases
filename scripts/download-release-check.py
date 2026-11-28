@@ -1,19 +1,18 @@
-from pathlib import Path
+"""Download and checksum a staged release installer for this validation run."""
 import hashlib
 import os
+from pathlib import Path
+import subprocess
 import sys
-import tempfile
-from urllib.request import urlopen
 
-base="https://github.com/harshach/Capu-Releases/releases/download/v0.8.71/"
-name="Capu-0.8.71-windows-arm64-setup.exe"
-sums=urlopen(base+"SHA256SUMS", timeout=60).read().decode("utf-8").splitlines()
-expected,= (line.split("  ",1)[0] for line in sums if line.endswith("  "+name))
-path=Path(os.environ["RUNNER_TEMP"])/name
-h=hashlib.sha256()
-with urlopen(base+name, timeout=120) as response, path.open("wb") as out:
-    while chunk:=response.read(1024*1024):
-        h.update(chunk)
-        out.write(chunk)
-if expected!=h.hexdigest(): raise RuntimeError("Release checksum mismatch")
-print(f"{path.name} SHA256 {h.hexdigest()}")
+arch = sys.argv[1] if len(sys.argv)>1 else "arm64"
+name = f"Capu-0.8.72-windows-{arch}-setup.exe"
+target = Path(os.environ["RUNNER_TEMP"])
+repo = os.environ["GITHUB_REPOSITORY"]
+tag = os.environ.get("CAPU_VERIFY_TAG","windows-0.8.72-workspace-validation")
+subprocess.run(["gh","release","download",tag,"-R",repo,"-p",name,"-p",name+".sha256","-D",str(target),"--clobber"],check=True)
+asset=target/name
+with asset.open("rb") as f:
+    digest=hashlib.file_digest(f,"sha256").hexdigest()
+if (target/(name+".sha256")).read_text().strip()!=digest+"  "+name: raise RuntimeError("Installer checksum mismatch")
+print(name,digest)
