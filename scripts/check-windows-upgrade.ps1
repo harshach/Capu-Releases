@@ -31,12 +31,14 @@ function Fetch-Version($v) {
     return $path
 }
 $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
-$old=Fetch-Version '0.8.70'
+$old=Fetch-Version '0.8.71'
 $install=Start-Process $old -ArgumentList '/quiet' -Wait -PassThru
 if ($install.ExitCode) {throw "Could not install the baseline, exit $($install.ExitCode)"}
 $before=Get-ItemProperty $key
-if($before.DisplayVersion -ne '0.8.70'){throw 'The test account does not have 0.8.70.'}
-$new=Fetch-Version '0.8.71'
+if($before.DisplayVersion -ne '0.8.71'){throw 'The test account does not have 0.8.71.'}
+python scripts/download-release-check.py x64
+if($LASTEXITCODE){throw 'Candidate download failed.'}
+$new=Join-Path $env:RUNNER_TEMP 'Capu-0.8.72-windows-x64-setup.exe'
 $update=Start-Process $new -PassThru
 $repair=Wait-Button 'Repair or update' 65
 $repair.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -44,7 +46,7 @@ $finish=Wait-Button 'Finish' 150
 $finish.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 if(!$update.WaitForExit(20000) -or $update.ExitCode){throw 'The update did not finish.'}
 $after=Get-ItemProperty $key
-if($after.DisplayVersion -ne '0.8.71' -or $before.BuildFolder -eq $after.BuildFolder -or
+if($after.DisplayVersion -ne '0.8.72' -or $before.BuildFolder -eq $after.BuildFolder -or
    $before.InstallLocation -ne $after.InstallLocation -or $before.Options -ne $after.Options){throw 'The update did not preserve the user install.'}
 $end=[datetime]::UtcNow.AddSeconds(80)
 do {
@@ -56,4 +58,4 @@ do {
     Start-Sleep -Milliseconds 350
 }while([datetime]::UtcNow -lt $end)
 if (!$recognized -or $recognized.Current.IsOffscreen){throw 'The upgraded app did not recognize installed WSL.'}
-Write-Host 'Repair or update upgraded a public 0.8.70 installation in place and the 0.8.71 application recognized WSL.'
+Write-Host 'Repair or update upgraded a public 0.8.71 installation in place and the 0.8.72 application recognized WSL.'

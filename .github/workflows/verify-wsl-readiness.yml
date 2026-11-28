@@ -1,7 +1,7 @@
 name: Install the public Windows WSL release
 on:
   push:
-    branches: [verify/public-wsl-0.8.71]
+    branches: [verify/windows-0.8.72-workspace]
 permissions:
   contents: read
 jobs:
@@ -23,15 +23,11 @@ jobs:
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $name = "Capu-0.8.71-windows-$env:ARCH-setup.exe"
-          $base = 'https://github.com/harshach/Capu-Releases/releases/download/v0.8.71'
-          Invoke-WebRequest "$base/$name" -OutFile (Join-Path $env:RUNNER_TEMP $name)
-          $sum = (Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash.ToLowerInvariant()
-          $manifest = (Invoke-RestMethod "$base/SHA256SUMS").Split([char]10)
-          if ($manifest -notcontains "$sum  $name") { throw 'Published installer checksum mismatch.' }
-          "INSTALLER=$env:RUNNER_TEMP\$name" >> $env:GITHUB_ENV
-          Write-Host "$name SHA256 $sum"
+          python scripts/download-release-check.py $env:ARCH
+          if ($LASTEXITCODE) { throw 'Download verification failed.' }
+          "INSTALLER=$env:RUNNER_TEMP\Capu-0.8.72-windows-$env:ARCH-setup.exe" >> $env:GITHUB_ENV
       - name: Install Capu through its visible wizard and open Home
         shell: powershell
         run: |
@@ -59,6 +55,11 @@ jobs:
         env:
           CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
+      - name: Check the installed workspace, materials, pairing and session layout
+        shell: powershell
+        run: |
+          $app=Join-Path (Split-Path $env:SETUP_EXE) Capu.exe
+          .\scripts\check-workspace.ps1 -Executable $app -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -Populated:("${{ matrix.arch }}" -eq 'x64')
       - name: Recognize the default Ubuntu distribution that already exists on this PC
         if: matrix.arch == 'x64'
         shell: powershell
@@ -79,7 +80,7 @@ jobs:
           path: ${{ runner.temp }}/wsl-images
           retention-days: 3
   upgrade:
-    name: Repair or update from 0.8.70
+    name: Repair or update from 0.8.71
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
@@ -88,4 +89,6 @@ jobs:
           persist-credentials: false
       - name: Upgrade through the public installer and open the corrected wizard
         shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: .\scripts\check-windows-upgrade.ps1

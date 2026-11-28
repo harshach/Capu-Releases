@@ -284,7 +284,7 @@ try {
     Assert-Rendered $toolsPage 'workspace-tools.png'
     Invoke-Button $wizard 'Continue to Capu'
     if ($InstallAndOpen) {
-        $app = Wait-Page 'Capu' 'Pair a machine' 'Linux environment'
+        $app = Wait-Page 'Capu' 'Pair a machine' 'Settings'
         Invoke-Button $app 'Pair a machine'
         $pairing = Wait-Page 'Capu' 'Pair' 'Pairing code or ticket'
         Assert-Rendered $pairing 'machine-pairing.png'
