@@ -3,7 +3,7 @@ on:
   push:
     branches: [verify/windows-0.8.72-pairing]
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   windows:
