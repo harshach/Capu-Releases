@@ -1,4 +1,10 @@
-param([Parameter(Mandatory)][string] $Installer, [string] $ScreenshotDirectory, [string] $TestHelper)
+# Run on a clean interactive Windows desktop. The default check cancels installation.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string] $Installer,
+    [string] $ScreenshotDirectory,
+    [switch] $InstallAndOpen
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -6,95 +12,151 @@ Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
-public static class TestWindow {
+public static class DisplayTestWindow {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 }
 '@
-[void][TestWindow]::SetProcessDPIAware()
+[void][DisplayTestWindow]::SetProcessDPIAware()
 $element = [System.Windows.Automation.AutomationElement]
 $root = $element::RootElement
-$desc = [System.Windows.Automation.TreeScope]::Descendants
+$children = [System.Windows.Automation.TreeScope]::Children
+$descendants = [System.Windows.Automation.TreeScope]::Descendants
 
-function Named($parent, $name) {
-    $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
-    return $parent.FindFirst($desc, $condition)
+function Name-Condition($name) {
+    return [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $name)
 }
-function Invoke-Control($control) {
-    $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+
+function Get-Button($window, $label) {
+    $button = [System.Windows.Automation.PropertyCondition]::new(
+        $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    $condition = [System.Windows.Automation.AndCondition]::new((Name-Condition $label), $button)
+    return $window.FindFirst($descendants, $condition)
 }
-function Test-Page($title, $action, $expectedCopy, $imageName) {
-    $end = [DateTime]::UtcNow.AddSeconds(75)
-    $window = $null
-    $ready = $false
-    $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $title)
-    try {
-        do {
-            try {
-                $window = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
-                if ($window) {
-                    $control = Named $window $action
-                    if ($control -and (Named $window $expectedCopy) -and !$control.Current.IsOffscreen) {
-                        $bounds=$control.Current.BoundingRectangle
-                        if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { $ready = $true; break }
-                    }
-                }
-            } catch [System.Windows.Automation.ElementNotAvailableException] {}
-            Start-Sleep -Milliseconds 350
-        } while ([DateTime]::UtcNow -lt $end)
-        if (!$ready) {
-            if ($window) {
-                $visible=$window.FindAll($desc, [System.Windows.Automation.Condition]::TrueCondition) |
-                    ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 18
-                Write-Output ("Window found. Visible labels: " + ($visible -join ', '))
-            } else {
-                Write-Output 'The requested top-level window did not appear.'
-            }
-            throw "Could not locate the visible '$action' and '$expectedCopy' in '$title'."
-        }
-        $hwnd = [IntPtr]$window.Current.NativeWindowHandle
-        [void][TestWindow]::SetForegroundWindow($hwnd)
-        Start-Sleep -Milliseconds 500
-        $r = $window.Current.BoundingRectangle
-        $width=[int]$r.Width
-        $height=[int]$r.Height
-        $bitmap = [Drawing.Bitmap]::new($width,$height)
-        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+
+function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
+    $end = [DateTime]::UtcNow.AddSeconds($timeoutSeconds)
+    $titleCondition = Name-Condition $title
+    $copyCondition = Name-Condition $expectedCopy
+    do {
         try {
-            $graphics.CopyFromScreen([int]$r.X,[int]$r.Y,0,0,$bitmap.Size)
-            $colors=[Collections.Generic.HashSet[int]]::new()
-            for ($y=12; $y -lt $height-6; $y+=3) {
-                for ($x=12; $x -lt $width-6; $x+=3) { [void]$colors.Add($bitmap.GetPixel($x,$y).ToArgb()) }
+            $window = $root.FindFirst($children, $titleCondition)
+            if ($window) {
+                $button = Get-Button $window $buttonName
+                $copy = $window.FindFirst($descendants, $copyCondition)
+                if ($button -and $copy -and !$copy.Current.IsOffscreen -and !$button.Current.IsOffscreen) {
+                    $bounds = $button.Current.BoundingRectangle
+                    if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return $window }
+                }
             }
-            if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors were rendered in $title" }
-            Write-Output "$title displayed '$expectedCopy' and '$action' with $($colors.Count) sampled screen colors."
-            if ($ScreenshotDirectory) {
-                [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
-                $bitmap.Save((Join-Path $ScreenshotDirectory $imageName),[Drawing.Imaging.ImageFormat]::Png)
+        } catch [System.Windows.Automation.ElementNotAvailableException] {}
+        Start-Sleep -Milliseconds 350
+    } while ([DateTime]::UtcNow -lt $end)
+    if ($window) {
+        $labels = $window.FindAll($descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+            ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 30
+        Write-Host ("Window found. Visible labels: " + ($labels -join ', '))
+    }
+    throw "Could not locate visible '$buttonName' and '$expectedCopy' in '$title'."
+}
+
+function Assert-Rendered($window, $fileName) {
+    $handle = [IntPtr]$window.Current.NativeWindowHandle
+    [void][DisplayTestWindow]::SetForegroundWindow($handle)
+    Start-Sleep -Milliseconds 500
+    $bounds = $window.Current.BoundingRectangle
+    $bitmap = [Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        # Capture this HWND even if Windows has placed another window over the runner desktop.
+        $dc = $graphics.GetHdc()
+        try { $printed = [DisplayTestWindow]::PrintWindow($handle, $dc, 2) }
+        finally { $graphics.ReleaseHdc($dc) }
+        if (!$printed) { throw "Windows could not capture the $fileName window." }
+        $colors = [Collections.Generic.HashSet[int]]::new()
+        for ($y = 12; $y -lt $bitmap.Height - 6; $y += 3) {
+            for ($x = 12; $x -lt $bitmap.Width - 6; $x += 3) {
+                [void]$colors.Add($bitmap.GetPixel($x, $y).ToArgb())
             }
-        } finally { $graphics.Dispose(); $bitmap.Dispose() }
-        if ($title -eq 'Capu Setup') { Invoke-Control (Named $window 'Cancel') } else { Invoke-Control $control }
-    } finally {
-        if ($window) {
-            try { [void][TestWindow]::PostMessage([IntPtr]$window.Current.NativeWindowHandle,0x10,[IntPtr]::Zero,[IntPtr]::Zero) } catch {}
         }
+        if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors appeared in $fileName." }
+        Write-Host "$fileName rendered with $($colors.Count) sampled screen colors."
+        if ($ScreenshotDirectory) {
+            [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
+            $bitmap.Save((Join-Path $ScreenshotDirectory $fileName), [Drawing.Imaging.ImageFormat]::Png)
+        }
+    } finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
     }
 }
-if ($TestHelper) {
-    $installerProcess=Start-Process -FilePath $TestHelper -ArgumentList ('--installer "'+$Installer+'"') -PassThru
-} else { $installerProcess=Start-Process -FilePath $Installer -PassThru }
-try { Test-Page 'Capu Setup' 'Install' 'Install Capu' 'installer.png' }
-finally { $installerProcess.Dispose() }
-$files=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
-& 7z x -y "-o$files" $Installer | Out-Null
-if ($LASTEXITCODE) { throw "Archive extraction failed with $LASTEXITCODE" }
-$receipt = Get-ChildItem -LiteralPath $files -Recurse -Filter 'host-payload.json' | Select-Object -First 1
-$helper = Join-Path $receipt.Directory.FullName 'CapuSetupUI.exe'
-if ($TestHelper) { Copy-Item -Force -LiteralPath $TestHelper -Destination $helper }
-$local=Start-Process -FilePath $helper -ArgumentList '--environment' -PassThru
-try { Test-Page ('Capu '+[char]0x00b7+' Set up') 'Continue to Capu' 'Set up this PC' 'linux-setup.png' }
-finally {
-    if ($local.WaitForExit(10000)) { Remove-Item -LiteralPath $files -Recurse -Force }
-    $local.Dispose()
+
+function Invoke-Button($window, $label) {
+    $button = Get-Button $window $label
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+function Close-Window($window) {
+    if (!$window) { return }
+    try {
+        [void][DisplayTestWindow]::PostMessage([IntPtr]$window.Current.NativeWindowHandle, 0x10,
+            [IntPtr]::Zero, [IntPtr]::Zero)
+    } catch [System.Windows.Automation.ElementNotAvailableException] {}
+}
+
+$Installer = (Resolve-Path -LiteralPath $Installer).Path
+$uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
+if ($InstallAndOpen -and ((Test-Path "HKCU:\$uninstallKey") -or (Test-Path "HKLM:\$uninstallKey"))) {
+    throw 'The installation check requires a clean Windows account and machine without an existing Capu install.'
+}
+$installerProcess = Start-Process -FilePath $Installer -PassThru
+try {
+    $setup = Wait-Page 'Capu Setup' 'Install' 'Install Capu'
+    Assert-Rendered $setup 'installer.png'
+    if ($InstallAndOpen) {
+        Invoke-Button $setup 'Install'
+        $finished = Wait-Page 'Capu Setup' 'Finish' 'Capu is installed' 180
+        Assert-Rendered $finished 'installed.png'
+        Invoke-Button $finished 'Finish'
+    } else {
+        Invoke-Button $setup 'Cancel'
+    }
+    if (!$installerProcess.WaitForExit(15000)) { throw 'The installer did not close.' }
+    if ($installerProcess.ExitCode) { throw "The installer exited with $($installerProcess.ExitCode)." }
+} finally {
+    if (!$installerProcess.HasExited) { Close-Window $setup }
+    $installerProcess.Dispose()
+}
+
+try {
+    if (!$InstallAndOpen) {
+        $files = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+        & 7z x -y "-o$files" $Installer | Out-Null
+        if ($LASTEXITCODE) { throw "Archive extraction failed with $LASTEXITCODE." }
+        $receipt = Get-ChildItem -LiteralPath $files -Recurse -Filter 'host-payload.json' | Select-Object -First 1
+        $helper = Join-Path $receipt.Directory.FullName 'CapuSetupUI.exe'
+        $wizardProcess = Start-Process -FilePath $helper -ArgumentList '--environment' -PassThru
+    }
+    $wizard = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'Set up this PC'
+    Assert-Rendered $wizard 'linux-setup.png'
+    Invoke-Button $wizard 'Continue to Capu'
+    if ($InstallAndOpen) {
+        $app = Wait-Page 'Capu' 'Pair a machine' 'Linux environment'
+        Invoke-Button $app 'Pair a machine'
+        $pairing = Wait-Page 'Capu' 'Pair' 'Pairing code or ticket'
+        Assert-Rendered $pairing 'machine-pairing.png'
+        Write-Host 'The installed app opened Home and accepted the machine pairing action.'
+    }
+} finally {
+    Close-Window $app
+    Close-Window $wizard
+    if ($wizardProcess) {
+        $exited = $wizardProcess.WaitForExit(10000)
+        $wizardProcess.Dispose()
+        if (!$exited) { throw 'Linux setup did not close.' }
+    }
+    if ($files -and (Test-Path -LiteralPath $files)) { Remove-Item -LiteralPath $files -Recurse -Force }
 }
