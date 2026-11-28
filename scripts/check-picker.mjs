@@ -1,8 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const expected = (await readFile(process.argv[2], 'utf8')).trim()
-const targets = await (await fetch('http://127.0.0.1:9227/json/list')).json()
-const page = targets.find(target => target.type === 'page' && target.url === 'https://workspace.capu.invalid/')
+let page
+for (let attempt = 0; attempt < 60 && !page; attempt++) {
+  try {
+    const targets = await (await fetch('http://127.0.0.1:9227/json/list')).json()
+    page = targets.find(t => t.type === 'page' && t.url === 'https://workspace.capu.invalid/')
+  } catch {}
+  if (!page) await new Promise(resolve => setTimeout(resolve, 600))
+}
 assert.ok(page, 'The installed workspace has no embedded page')
 const socket = new WebSocket(page.webSocketDebuggerUrl)
 await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail })

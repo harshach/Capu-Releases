@@ -31,6 +31,12 @@ jobs:
       - run: python scripts/download-release-check.py
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Enable loopback WebView inspection for Capu in this disposable account
+        shell: powershell
+        run: |
+          $k='HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $k -Force | Out-Null
+          New-ItemProperty -Path $k -Name Capu.exe -Value '--remote-debugging-port=9227' -PropertyType String -Force | Out-Null
       - name: Install from the standard Windows download and open Home
         shell: powershell
         run: |
