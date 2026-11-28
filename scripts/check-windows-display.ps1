@@ -16,6 +16,7 @@ using System.Runtime.InteropServices;
 public static class DisplayTestWindow {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 }
@@ -34,7 +35,21 @@ function Get-Button($window, $label) {
     $button = [System.Windows.Automation.PropertyCondition]::new(
         $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     $condition = [System.Windows.Automation.AndCondition]::new((Name-Condition $label), $button)
-    return $window.FindFirst($descendants, $condition)
+    $control = $window.FindFirst($descendants, $condition)
+    if ($control) { return $control }
+    # Some UI Automation clients expose the classic Win32 buttons as generic HWNDs.
+    $id = switch ($label) {
+        'Install with default settings' { 1 }
+        'Cancel' { 2 }
+        'Continue to Capu' { 2 }
+    }
+    if ($id) {
+        $handle = [DisplayTestWindow]::GetDlgItem([IntPtr]$window.Current.NativeWindowHandle, $id)
+        if ($handle -ne [IntPtr]::Zero) {
+            $native = $element::FromHandle($handle)
+            if ($native.Current.Name -eq $label -and !$native.Current.IsOffscreen) { return $native }
+        }
+    }
 }
 
 function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
@@ -103,7 +118,13 @@ function Assert-Rendered($window, $fileName) {
 
 function Invoke-Button($window, $label) {
     $button = Get-Button $window $label
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Invoke()
+    } elseif ($button.Current.NativeWindowHandle -and $button.Current.ClassName -ieq 'Button') {
+        if (![DisplayTestWindow]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5,
+            [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not click the native $label button." }
+    } else { throw "The $label control cannot be invoked." }
 }
 
 function Close-Window($window) {
@@ -129,15 +150,22 @@ if ($CheckRecovery) {
         $recoveryProcess = Start-Process -FilePath $isolatedHelper -ArgumentList ('--installer "' + $Installer + '"') -PassThru
         $recovery = Wait-Page 'Capu Setup' 'Install with default settings' 'Cancel'
         Assert-Rendered $recovery 'display-recovery.png'
-        Invoke-Button $recovery 'Cancel'
-        if (!$recoveryProcess.WaitForExit(10000)) { throw 'Recovery Cancel did not close setup.' }
-        Write-Host 'The native recovery window displayed a working Cancel action and a default install action.'
+        Invoke-Button $recovery 'Install with default settings'
+        if (!$recoveryProcess.WaitForExit(10000) -or $recoveryProcess.ExitCode -ne 3) {
+            throw 'The native button did not request a per-user default installation.'
+        }
+        Write-Host 'The native recovery window requested the per-user default install after the button was clicked.'
     } finally {
         if ($recoveryProcess) {
-            if (!$recoveryProcess.HasExited) { Close-Window $recovery }
+            if (!$recoveryProcess.HasExited) {
+                if (!$recovery) { $recovery = $root.FindFirst($children, (Name-Condition 'Capu Setup')) }
+                Close-Window $recovery
+                [void]$recoveryProcess.WaitForExit(5000)
+            }
+            $recoveryExited = $recoveryProcess.HasExited
             $recoveryProcess.Dispose()
         }
-        if (Test-Path -LiteralPath $isolated) { Remove-Item -LiteralPath $isolated -Force -Recurse }
+        if ((!$recoveryProcess -or $recoveryExited) -and (Test-Path -LiteralPath $isolated)) { Remove-Item -LiteralPath $isolated -Force -Recurse }
     }
 }
 $installerProcess = Start-Process -FilePath $Installer -PassThru
@@ -187,4 +215,18 @@ try {
         if (!$exited) { throw 'Linux setup did not close.' }
     }
     if ($files -and (Test-Path -LiteralPath $files)) { Remove-Item -LiteralPath $files -Recurse -Force }
+}
+
+if ($InstallAndOpen) {
+    $updateProcess = Start-Process -FilePath $Installer -PassThru
+    try {
+        $repair = Wait-Page 'Capu Setup' 'Repair or update' 'Update or repair Capu'
+        Assert-Rendered $repair 'update.png'
+        Invoke-Button $repair 'Cancel'
+        if (!$updateProcess.WaitForExit(10000)) { throw 'The update window did not close.' }
+        Write-Host 'The installer found the existing per-user installation and offered repair or update.'
+    } finally {
+        if (!$updateProcess.HasExited) { Close-Window $repair }
+        $updateProcess.Dispose()
+    }
 }
