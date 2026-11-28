@@ -34,7 +34,7 @@ function Find-Control($parent, $scope, $name, $type, $waitSeconds=65) {
 }
 function Press-Button($window, $label) {
     $button = Find-Control $window $tree $label ([Windows.Automation.ControlType]::Button)
-    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-CapuAutomationButton $button
 }
 $installed = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
 $directory = Join-Path $installed.InstallLocation $installed.BuildFolder

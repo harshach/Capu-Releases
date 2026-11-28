@@ -33,7 +33,8 @@ function Control($parent, [string]$name, $type=$null, [int]$timeout=45) {
     }
     $until=[DateTime]::UtcNow.AddSeconds($timeout)
     do {
-        $all=(Get-CapuAutomationSurface $parent).FindAll($tree,$condition)
+        $surface=Get-CapuAutomationSurface $parent -Native:($name -in 'Toggle sidebar','New session')
+        $all=$surface.FindAll($tree,$condition)
         foreach ($it in $all) {
             try { if (!$it.Current.IsOffscreen) {return $it} }
             catch [Windows.Automation.ElementNotAvailableException] {}
@@ -43,7 +44,7 @@ function Control($parent, [string]$name, $type=$null, [int]$timeout=45) {
     throw "Control '$name' did not appear in the installed Windows workspace."
 }
 function Press($control) {
-    $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-CapuAutomationButton $control
 }
 function Dismiss-Dialog($inside) {
     $inside.SetFocus()
