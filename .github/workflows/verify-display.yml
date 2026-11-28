@@ -1,0 +1,26 @@
+name: Verify the installed Windows workspace accessibility tree
+on:
+  push:
+    branches: [verify/windows-0.8.72-display]
+permissions:
+  contents: write
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download and install the candidate on the disposable machine
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/download-release-check.py x64
+          if($LASTEXITCODE){throw 'Installer download failed'}
+          $p=Start-Process "$env:RUNNER_TEMP\Capu-0.8.72-windows-x64-setup.exe" -ArgumentList '/quiet' -Wait -PassThru
+          if($p.ExitCode){throw "Installation failed $($p.ExitCode)"}
+      - name: Explore the accessible native and embedded controls
+        shell: powershell
+        run: .\scripts\probe-accessibility.ps1
