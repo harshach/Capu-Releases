@@ -89,6 +89,9 @@ try {
     $button=[Windows.Automation.ControlType]::Button
     $null=Control $window 'Settings' $button
     $null=Control $window 'Toggle sidebar' $button
+    if($Populated -and $SessionTitle) {
+        $null=Control $window $SessionTitle $button 120
+    }
     Capture 'workspace-home'
     Press (Control $window 'Settings' $button)
     foreach($appearance in @('Solid','Acrylic','Liquid Glass')) {
@@ -137,6 +140,9 @@ try {
     }
     $bounds | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $ScreenshotDirectory 'workspace-bounds.json')
     Write-Host 'Passed installed workspace launch, appearance, pairing and requested session views.'
+} catch {
+    if($window -and !$proc.HasExited){Capture 'workspace-at-failure'}
+    throw
 } finally {
     if(!$proc.HasExited){[void]$proc.CloseMainWindow();[void]$proc.WaitForExit(9000)}
 }

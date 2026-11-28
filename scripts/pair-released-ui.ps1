@@ -30,6 +30,11 @@ function Find-Control($parent, $scope, $name, $type, $waitSeconds=65) {
         } catch [Windows.Automation.ElementNotAvailableException] {}
         Start-Sleep -Milliseconds 350
     } while ([DateTime]::UtcNow -lt $deadline)
+    if($parent.Current.Name -eq 'Capu') {
+        $surface=Get-CapuAutomationSurface $parent
+        $buttons=$surface.FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,[Windows.Automation.ControlType]::Button))
+        Write-Host ("Visible workspace actions: "+(@($buttons|Where-Object {!$_.Current.IsOffscreen}|ForEach-Object {$_.Current.Name}|Where-Object {$_.Length -lt 140}|Select-Object -First 30) -join ', '))
+    }
     throw "No visible $type control called '$name'."
 }
 function Press-Button($window, $label) {
