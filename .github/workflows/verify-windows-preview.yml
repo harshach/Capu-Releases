@@ -21,9 +21,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
-        run: gh release download windows-0.8.69-workspaces.1 -R "$env:GITHUB_REPOSITORY" -p "*-windows-$env:ARCH-*-setup.exe" -D "$env:RUNNER_TEMP\capu-download"
+        run: |
+          gh release download windows-0.8.69-workspaces.1 -R "$env:GITHUB_REPOSITORY" -p "*-windows-$env:ARCH-*-setup.exe" -D "$env:RUNNER_TEMP\capu-download"
+          gh release download windows-0.8.69-workspaces.2 -R "$env:GITHUB_REPOSITORY" -p "test-display-$env:ARCH.zip" -D "$env:RUNNER_TEMP\capu-download"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\capu-download\test-display-$env:ARCH.zip" -DestinationPath "$env:RUNNER_TEMP\display"
       - name: Open the installer and the Linux setup window
         shell: powershell
         run: |
           $installer = (Get-ChildItem "$env:RUNNER_TEMP\capu-download" -Filter *.exe).FullName
-          & .\scripts\check-windows-display.ps1 -Installer $installer
+          & .\scripts\check-windows-display.ps1 -Installer $installer -TestHelper "$env:RUNNER_TEMP\display\CapuSetupUI.exe" -ScreenshotDirectory "$env:RUNNER_TEMP\setup-images"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wizard-${{ matrix.arch }}
+          path: ${{ runner.temp }}/setup-images
+          retention-days: 2

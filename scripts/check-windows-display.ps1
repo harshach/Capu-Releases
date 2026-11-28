@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string] $Installer)
+param([Parameter(Mandatory)][string] $Installer, [string] $ScreenshotDirectory, [string] $TestHelper)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -24,9 +24,10 @@ function Named($parent, $name) {
 function Invoke-Control($control) {
     $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
-function Test-Page($title, $action, $expectedCopy) {
+function Test-Page($title, $action, $expectedCopy, $imageName) {
     $end = [DateTime]::UtcNow.AddSeconds(75)
     $window = $null
+    $ready = $false
     $condition = [System.Windows.Automation.PropertyCondition]::new($element::NameProperty, $title)
     try {
         do {
@@ -36,13 +37,13 @@ function Test-Page($title, $action, $expectedCopy) {
                     $control = Named $window $action
                     if ($control -and (Named $window $expectedCopy) -and !$control.Current.IsOffscreen) {
                         $bounds=$control.Current.BoundingRectangle
-                        if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { break }
+                        if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { $ready = $true; break }
                     }
                 }
             } catch [System.Windows.Automation.ElementNotAvailableException] {}
             Start-Sleep -Milliseconds 350
         } while ([DateTime]::UtcNow -lt $end)
-        if (!$window -or !$control -or !(Named $window $expectedCopy) -or $control.Current.IsOffscreen) {
+        if (!$ready) {
             if ($window) {
                 $visible=$window.FindAll($desc, [System.Windows.Automation.Condition]::TrueCondition) |
                     ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 18
@@ -56,8 +57,8 @@ function Test-Page($title, $action, $expectedCopy) {
         [void][TestWindow]::SetForegroundWindow($hwnd)
         Start-Sleep -Milliseconds 500
         $r = $window.Current.BoundingRectangle
-        $width=[Math]::Min([int]$r.Width,700)
-        $height=[Math]::Min([int]$r.Height,500)
+        $width=[int]$r.Width
+        $height=[int]$r.Height
         $bitmap = [Drawing.Bitmap]::new($width,$height)
         $graphics = [Drawing.Graphics]::FromImage($bitmap)
         try {
@@ -68,6 +69,10 @@ function Test-Page($title, $action, $expectedCopy) {
             }
             if ($colors.Count -lt 15) { throw "Only $($colors.Count) screen colors were rendered in $title" }
             Write-Output "$title displayed '$expectedCopy' and '$action' with $($colors.Count) sampled screen colors."
+            if ($ScreenshotDirectory) {
+                [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
+                $bitmap.Save((Join-Path $ScreenshotDirectory $imageName),[Drawing.Imaging.ImageFormat]::Png)
+            }
         } finally { $graphics.Dispose(); $bitmap.Dispose() }
         if ($title -eq 'Capu Setup') { Invoke-Control (Named $window 'Cancel') } else { Invoke-Control $control }
     } finally {
@@ -76,14 +81,20 @@ function Test-Page($title, $action, $expectedCopy) {
         }
     }
 }
-$installerProcess=Start-Process -FilePath $Installer -PassThru
-try { Test-Page 'Capu Setup' 'Install' 'Install Capu' }
+if ($TestHelper) {
+    $installerProcess=Start-Process -FilePath $TestHelper -ArgumentList ('--installer "'+$Installer+'"') -PassThru
+} else { $installerProcess=Start-Process -FilePath $Installer -PassThru }
+try { Test-Page 'Capu Setup' 'Install' 'Install Capu' 'installer.png' }
 finally { $installerProcess.Dispose() }
-$files=Join-Path $env:RUNNER_TEMP 'capu-extracted'
+$files=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 & 7z x -y "-o$files" $Installer | Out-Null
 if ($LASTEXITCODE) { throw "Archive extraction failed with $LASTEXITCODE" }
 $receipt = Get-ChildItem -LiteralPath $files -Recurse -Filter 'host-payload.json' | Select-Object -First 1
 $helper = Join-Path $receipt.Directory.FullName 'CapuSetupUI.exe'
+if ($TestHelper) { Copy-Item -Force -LiteralPath $TestHelper -Destination $helper }
 $local=Start-Process -FilePath $helper -ArgumentList '--environment' -PassThru
-try { Test-Page ('Capu '+[char]0x00b7+' Set up') 'Continue to Capu' 'Set up this PC' }
-finally { $local.Dispose() }
+try { Test-Page ('Capu '+[char]0x00b7+' Set up') 'Continue to Capu' 'Set up this PC' 'linux-setup.png' }
+finally {
+    if ($local.WaitForExit(10000)) { Remove-Item -LiteralPath $files -Recurse -Force }
+    $local.Dispose()
+}
