@@ -59,7 +59,7 @@ jobs:
         shell: powershell
         run: |
           $app=Join-Path (Split-Path $env:SETUP_EXE) Capu.exe
-          .\scripts\check-workspace.ps1 -Executable $app -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -Populated:("${{ matrix.arch }}" -eq 'x64')
+          .\scripts\check-workspace.ps1 -Executable $app -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -SessionTitle $env:CAPU_TEST_SESSION_TITLE -Populated:("${{ matrix.arch }}" -eq 'x64')
       - name: Recognize the default Ubuntu distribution that already exists on this PC
         if: matrix.arch == 'x64'
         shell: powershell

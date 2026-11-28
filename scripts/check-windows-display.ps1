@@ -74,6 +74,10 @@ function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
         } catch [System.Windows.Automation.ElementNotAvailableException] {}
         Start-Sleep -Milliseconds 350
     } while ([DateTime]::UtcNow -lt $end)
+    if ($title -eq 'Capu') {
+        $state = Get-ItemPropertyValue 'HKCU:\Software\Capu\Windows' 'WorkspaceDisplay' -ErrorAction SilentlyContinue
+        if ($state) { Write-Host "Workspace display reported '$state'." }
+    }
     if ($window) {
         $labels = $window.FindAll($descendants, [System.Windows.Automation.Condition]::TrueCondition) |
             ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 30

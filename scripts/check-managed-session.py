@@ -1,6 +1,7 @@
 """Create and reopen a local Session on the disposable WSL machine prepared by the graphical wizard."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -50,5 +51,15 @@ with installed.Controller(dll) as app:
     assert app.call("board",session=sid)["sessionID"]==sid
 with installed.Controller(dll) as app:
     snap=app.call(**binding)
-    assert snap["macID"]==identity and any(s["id"]==sid for s in snap["sessions"])
+    assert snap["macID"]==identity
+    for _ in range(60):
+        session=next((s for s in snap["sessions"] if s["id"]==sid),None)
+        if session and session.get("title"):
+            break
+        time.sleep(1)
+        snap=app.call("bootstrap")
+    else: raise RuntimeError("The created session was absent after reconnect")
+    if os.environ.get("GITHUB_ENV"):
+        with open(os.environ["GITHUB_ENV"],"a",encoding="utf-8") as env:
+            env.write("CAPU_TEST_SESSION_TITLE="+" ".join(session["title"].splitlines())+"\n")
 print("The installed Windows Controller created a local WSL 2 Session and reopened it after reconnecting.")
