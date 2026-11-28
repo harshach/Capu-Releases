@@ -27,7 +27,7 @@ jobs:
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
           $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
-          $receipt = '090055ec0f0b-' + $env:ARCH + '.sha256'
+          $receipt = '2765a836efbb-' + $env:ARCH + '.sha256'
           $tag = 'windows-0.8.70-validation'
           $names = @()
           for ($attempt = 0; $attempt -lt 64; $attempt++) {

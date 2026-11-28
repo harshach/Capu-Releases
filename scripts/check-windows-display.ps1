@@ -36,8 +36,9 @@ function Get-Button($window, $label) {
     $button = [System.Windows.Automation.PropertyCondition]::new(
         $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     $condition = [System.Windows.Automation.AndCondition]::new((Name-Condition $label), $button)
-    $control = $window.FindFirst($descendants, $condition)
-    if ($control) { return $control }
+    foreach ($control in $window.FindAll($descendants, $condition)) {
+        if (!$control.Current.IsOffscreen) { return $control }
+    }
     # Some UI Automation clients expose the classic Win32 buttons as generic HWNDs.
     $id = switch ($label) {
         'Install with default settings' { 1 }
@@ -254,6 +255,10 @@ try {
     Wait-SetupResult $wizard @('Turn on and continue', 'Install WSL', 'Restart to firmware settings', 'Check again',
         'Set up Linux', 'Open Storage settings', 'Open Windows Update', 'Try again', 'Restart now', 'Open Capu')
     Assert-Rendered $wizard 'linux-setup.png'
+    Invoke-Button $wizard 'Workspace tools'
+    $toolsPage = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'GitHub CLI (gh)'
+    Wait-SetupResult $toolsPage @('Waiting for a workspace')
+    Assert-Rendered $toolsPage 'workspace-tools.png'
     Invoke-Button $wizard 'Continue to Capu'
     if ($InstallAndOpen) {
         $app = Wait-Page 'Capu' 'Pair a machine' 'Linux environment'
