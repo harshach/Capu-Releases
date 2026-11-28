@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -142,7 +143,7 @@ function Assert-Rendered($window, $fileName) {
             [void][IO.Directory]::CreateDirectory($ScreenshotDirectory)
             $bitmap.Save((Join-Path $ScreenshotDirectory $fileName), [Drawing.Imaging.ImageFormat]::Png)
         }
-        if ($fileName -in @('installer.png', 'installing.png', 'installed.png', 'update.png', 'display-recovery.png')) {
+        if (![Windows.Forms.SystemInformation]::HighContrast -and $fileName -in @('installer.png', 'installing.png', 'installed.png', 'update.png', 'display-recovery.png')) {
             foreach ($sample in @(
                 @{ X = 0.03; Y = 0.75; Gray = 28 },
                 @{ X = 0.98; Y = 0.60; Gray = 32 },

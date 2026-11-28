@@ -27,19 +27,20 @@ jobs:
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
           $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
+          $receipt = '090055ec0f0b-' + $env:ARCH + '.sha256'
           $tag = 'windows-0.8.70-validation'
           $names = @()
           for ($attempt = 0; $attempt -lt 64; $attempt++) {
             $assets = gh release view $tag -R $env:GITHUB_REPOSITORY --json assets
             if ($LASTEXITCODE -ne 0) { throw "Unable to read the staged release." }
             $names = @((ConvertFrom-Json $assets).assets | ForEach-Object { $_.name })
-            if ($name -in $names -and "$name.sha256" -in $names) { break }
+            if ($name -in $names -and $receipt -in $names) { break }
             Start-Sleep -Seconds 15
           }
-          if ($name -notin $names -or "$name.sha256" -notin $names) { throw "The staged installer did not arrive." }
-          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p "$name.sha256" -D $dir
+          if ($name -notin $names -or $receipt -notin $names) { throw "The staged installer did not arrive." }
+          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p $receipt -D $dir
           if ($LASTEXITCODE -ne 0) { throw "Unable to download the staged installer." }
-          Copy-Item (Join-Path $dir "$name.sha256") (Join-Path $dir SHA256SUMS)
+          Copy-Item (Join-Path $dir $receipt) (Join-Path $dir SHA256SUMS)
           $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
           $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
           if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
