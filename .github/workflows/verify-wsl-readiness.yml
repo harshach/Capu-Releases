@@ -51,14 +51,11 @@ jobs:
           $result = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/i', $path, '/qn', '/norestart')
           if ($result.ExitCode -notin 0,3010) { throw "Microsoft WSL installer returned $($result.ExitCode)" }
       - name: Recognize WSL, prepare Ubuntu and inspect and configure workspace tools
+        id: prepare
         shell: powershell
         env:
           CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
-      - name: Install and verify the genuine Claude Code CLI in the prepared WSL user account
-        if: matrix.arch == 'x64'
-        shell: pwsh
-        run: python scripts/check-wsl-claude.py "$env:SETUP_EXE"
       - name: Check the installed workspace, materials, pairing and session layout
         shell: powershell
         run: |
@@ -67,6 +64,10 @@ jobs:
           New-ItemProperty $appearance -Name AppsUseLightTheme -Value 0 -PropertyType DWord -Force | Out-Null
           $app=Join-Path (Split-Path $env:SETUP_EXE) Capu.exe
           .\scripts\check-workspace.ps1 -Executable $app -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -SessionTitle $env:CAPU_TEST_SESSION_TITLE -Populated:("${{ matrix.arch }}" -eq 'x64')
+      - name: Select Claude Code in the installed wizard and verify the genuine WSL binary
+        if: ${{ !cancelled() && matrix.arch == 'x64' && steps.prepare.outcome == 'success' }}
+        shell: powershell
+        run: .\scripts\install-wsl-claude.ps1 -Executable $env:SETUP_EXE
       - name: Recognize the default Ubuntu distribution that already exists on this PC
         if: matrix.arch == 'x64'
         shell: powershell
