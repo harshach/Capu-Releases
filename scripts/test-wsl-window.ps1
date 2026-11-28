@@ -21,7 +21,25 @@ function Wait-Any($parent,$names,$seconds=80) {
     $labels=$parent.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$_.Current.Name} | Where-Object {$_} | Select-Object -First 40
     throw ("Expected " + ($names -join ', ') + ". Visible labels: " + ($labels -join ' | '))
 }
-function Press($node) { $node.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Press($node) {
+    $label=$node.Current.Name
+    $end=[datetime]::UtcNow.AddSeconds(80)
+    do {
+        try {
+            $fresh=Find-Name $window $label $scope::Descendants
+            if($fresh -and $fresh.Current.IsEnabled -and !$fresh.Current.IsOffscreen) {
+                $fresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                return
+            }
+        } catch {
+            $cause=$_.Exception.GetBaseException()
+            if ($cause -isnot [System.Windows.Automation.ElementNotEnabledException] -and
+                $cause -isnot [System.Windows.Automation.ElementNotAvailableException]) { throw }
+        }
+        Start-Sleep -Milliseconds 350
+    } while([datetime]::UtcNow -lt $end)
+    throw "The wizard did not enable $label."
+}
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
