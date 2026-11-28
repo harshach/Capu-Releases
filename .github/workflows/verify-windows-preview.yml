@@ -13,7 +13,7 @@ jobs:
           - { arch: x64, runner: windows-2025 }
           - { arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,8 +27,19 @@ jobs:
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
           $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
-          gh release download windows-0.8.70-validation -R $env:GITHUB_REPOSITORY -p $name -p SHA256SUMS -D $dir
+          $tag = 'windows-0.8.70-validation'
+          $names = @()
+          for ($attempt = 0; $attempt -lt 64; $attempt++) {
+            $assets = gh release view $tag -R $env:GITHUB_REPOSITORY --json assets
+            if ($LASTEXITCODE -ne 0) { throw "Unable to read the staged release." }
+            $names = @((ConvertFrom-Json $assets).assets | ForEach-Object { $_.name })
+            if ($name -in $names -and "$name.sha256" -in $names) { break }
+            Start-Sleep -Seconds 15
+          }
+          if ($name -notin $names -or "$name.sha256" -notin $names) { throw "The staged installer did not arrive." }
+          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p "$name.sha256" -D $dir
           if ($LASTEXITCODE -ne 0) { throw "Unable to download the staged installer." }
+          Copy-Item (Join-Path $dir "$name.sha256") (Join-Path $dir SHA256SUMS)
           $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
           $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
           if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
