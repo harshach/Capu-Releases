@@ -59,6 +59,13 @@ function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
         $labels = $window.FindAll($descendants, [System.Windows.Automation.Condition]::TrueCondition) |
             ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 30
         Write-Host ("Window found. Visible labels: " + ($labels -join ', '))
+        foreach ($name in @($buttonName, $expectedCopy)) {
+            foreach ($found in $window.FindAll($descendants, (Name-Condition $name))) {
+                $info = $found.Current
+                Write-Host "$name type=$($info.ControlType.ProgrammaticName) offscreen=$($info.IsOffscreen) rect=$($info.BoundingRectangle)"
+            }
+        }
+        if ($ScreenshotDirectory) { Assert-Rendered $window 'failed-window.png' }
     }
     throw "Could not locate visible '$buttonName' and '$expectedCopy' in '$title'."
 }
@@ -113,14 +120,13 @@ if ($InstallAndOpen -and ((Test-Path "HKCU:\$uninstallKey") -or (Test-Path "HKLM
     throw 'The installation check requires a clean Windows account and machine without an existing Capu install.'
 }
 if ($CheckRecovery) {
-    # A file cannot be used for the browser's user data directory. Only the child inherits the override.
-    $invalidProfile = [IO.Path]::GetTempFileName()
-    $previousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
+    # Extract the installer helper without its WebView loader so recovery uses native Windows controls.
+    $isolated = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
     try {
-        try {
-            $env:WEBVIEW2_USER_DATA_FOLDER = $invalidProfile
-            $recoveryProcess = Start-Process -FilePath $Installer -PassThru
-        } finally { $env:WEBVIEW2_USER_DATA_FOLDER = $previousProfile }
+        & 7z x -y "-o$isolated" '-ir!CapuSetupUI.exe' '-ir!libunwind.dll' $Installer | Out-Null
+        if ($LASTEXITCODE) { throw "Recovery fixture extraction failed with $LASTEXITCODE." }
+        $isolatedHelper = (Get-ChildItem -LiteralPath $isolated -Recurse -Filter 'CapuSetupUI.exe' | Select-Object -First 1).FullName
+        $recoveryProcess = Start-Process -FilePath $isolatedHelper -ArgumentList ('--installer "' + $Installer + '"') -PassThru
         $recovery = Wait-Page 'Capu Setup' 'Install with default settings' 'Cancel'
         Assert-Rendered $recovery 'display-recovery.png'
         Invoke-Button $recovery 'Cancel'
@@ -131,7 +137,7 @@ if ($CheckRecovery) {
             if (!$recoveryProcess.HasExited) { Close-Window $recovery }
             $recoveryProcess.Dispose()
         }
-        Remove-Item -LiteralPath $invalidProfile -Force
+        if (Test-Path -LiteralPath $isolated) { Remove-Item -LiteralPath $isolated -Force -Recurse }
     }
 }
 $installerProcess = Start-Process -FilePath $Installer -PassThru
