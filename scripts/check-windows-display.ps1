@@ -13,6 +13,7 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
+. (Join-Path $PSScriptRoot 'workspace-automation.ps1')
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -35,6 +36,7 @@ function Name-Condition($name) {
 }
 
 function Get-Button($window, $label) {
+    $window = Get-CapuAutomationSurface $window
     $button = [System.Windows.Automation.PropertyCondition]::new(
         $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     $condition = [System.Windows.Automation.AndCondition]::new((Name-Condition $label), $button)
@@ -65,7 +67,7 @@ function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
             $window = $root.FindFirst($children, $titleCondition)
             if ($window) {
                 $button = Get-Button $window $buttonName
-                $copy = $window.FindFirst($descendants, $copyCondition)
+                $copy = (Get-CapuAutomationSurface $window).FindFirst($descendants, $copyCondition)
                 if ($button -and $copy -and !$copy.Current.IsOffscreen -and !$button.Current.IsOffscreen) {
                     $bounds = $button.Current.BoundingRectangle
                     if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return $window }
@@ -79,7 +81,7 @@ function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
         if ($state) { Write-Host "Workspace display reported '$state'." }
     }
     if ($window) {
-        $labels = $window.FindAll($descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        $labels = (Get-CapuAutomationSurface $window).FindAll($descendants, [System.Windows.Automation.Condition]::TrueCondition) |
             ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 30
         Write-Host ("Window found. Visible labels: " + ($labels -join ', '))
         foreach ($name in @($buttonName, $expectedCopy)) {

@@ -8,6 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
+. (Join-Path $PSScriptRoot 'workspace-automation.ps1')
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -32,7 +33,7 @@ function Control($parent, [string]$name, $type=$null, [int]$timeout=45) {
     }
     $until=[DateTime]::UtcNow.AddSeconds($timeout)
     do {
-        $all=$parent.FindAll($tree,$condition)
+        $all=(Get-CapuAutomationSurface $parent).FindAll($tree,$condition)
         foreach ($it in $all) {
             try { if (!$it.Current.IsOffscreen) {return $it} }
             catch [Windows.Automation.ElementNotAvailableException] {}
@@ -123,7 +124,7 @@ try {
         if($SessionTitle) {
             $session=Control $window $SessionTitle $button
         } else {
-            $session=$window.FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ClassNameProperty,'session-row')) |
+            $session=(Get-CapuAutomationSurface $window).FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ClassNameProperty,'session-row')) |
                 Where-Object {!$_.Current.IsOffscreen} | Select-Object -First 1
         }
         if(!$session){throw 'The seeded Host session was absent from its project.'}

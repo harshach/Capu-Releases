@@ -1,6 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$TicketPath)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+. (Join-Path $PSScriptRoot 'workspace-automation.ps1')
 $auto = [Windows.Automation.AutomationElement]
 $child = [Windows.Automation.TreeScope]::Children
 $tree = [Windows.Automation.TreeScope]::Descendants
@@ -14,7 +15,7 @@ function Find-Control($parent, $scope, $name, $type, $waitSeconds=65) {
     }
     do {
         try {
-            foreach ($match in $parent.FindAll($scope,$condition)) {
+            foreach ($match in (Get-CapuAutomationSurface $parent).FindAll($scope,$condition)) {
                 if (!$match.Current.IsOffscreen) { return $match }
                 if ($name -eq 'Continue to Capu') {
                     $scroll = $null
