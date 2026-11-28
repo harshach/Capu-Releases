@@ -55,6 +55,8 @@ function Invoke-CapuAutomationButton($control) {
     $pattern = $null
     if ($control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)) {
         $pattern.Invoke()
+    } elseif ($control.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$pattern)) {
+        $pattern.Expand()
     } elseif ($control.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)) {
         $pattern.Toggle()
     } else {

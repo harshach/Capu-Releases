@@ -37,6 +37,28 @@ function Find-Control($parent, $scope, $name, $type, $waitSeconds=65) {
     }
     throw "No visible $type control called '$name'."
 }
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class PairingPointer {
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
+}
+'@
+[void][PairingPointer]::SetProcessDPIAware()
+function Open-MachinePicker($window) {
+    $target=Find-Control $window $tree 'Machines' ([Windows.Automation.ControlType]::Button)
+    $rect=$target.Current.BoundingRectangle
+    [void][PairingPointer]::SetForegroundWindow([IntPtr]$window.Current.NativeWindowHandle)
+    Start-Sleep -Milliseconds 200
+    [void][PairingPointer]::SetCursorPos([int]($rect.X+$rect.Width/2),[int]($rect.Y+$rect.Height/2))
+    [PairingPointer]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 80
+    [PairingPointer]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+    Write-Host "Opened the machine picker at its visible Windows control ($rect)."
+}
 function Press-Button($window, $label) {
     $button = Find-Control $window $tree $label ([Windows.Automation.ControlType]::Button)
     Invoke-CapuAutomationButton $button
@@ -53,7 +75,8 @@ $labelFile = Join-Path $env:RUNNER_TEMP 'release-workspace-label'
 python (Join-Path $PSScriptRoot 'release-paired-session.py') $labelFile
 if ($LASTEXITCODE -ne 0) { throw 'The paired session check failed.' }
 $label = [IO.File]::ReadAllText($labelFile)
-Press-Button $rootWindow 'Machines'
+$null=Find-Control $rootWindow $tree 'Pairing fixture' ([Windows.Automation.ControlType]::Button)
+Open-MachinePicker $rootWindow
 Press-Button $rootWindow $label
 Press-Button $rootWindow 'Settings'
 Press-Button $rootWindow 'Workspace tools'
