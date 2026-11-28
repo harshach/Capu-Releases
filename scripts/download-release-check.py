@@ -15,4 +15,10 @@ asset=target/name
 with asset.open("rb") as f:
     digest=hashlib.file_digest(f,"sha256").hexdigest()
 if (target/(name+".sha256")).read_text().strip()!=digest+"  "+name: raise RuntimeError("Installer checksum mismatch")
+expected = {
+    'arm64': 'b449b72261778bf84e432b6843cf31c55bd34b4c8d083433ad9ffe1b4e0524e5',
+    'x64': 'd575f3e00dbaa0a15e31cb0d096364fec2b4a772b989c6fcc8de34b8245b27dd',
+}
+if digest != expected[arch]:
+    raise RuntimeError('This installer was not built from the merged release revision')
 print(name,digest)
