@@ -119,8 +119,26 @@ const heroMessages = [], looksMessages = [];
 let view = component.renderVals();
 for (const arch of ["x64", "arm64"]) {
   const link = view.downloads.find(row => row.t.toLowerCase() === "windows 11 · " + arch);
-  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/v0.8.71/Capu-0.8.71-windows-" + arch + "-setup.exe");
+  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/windows-0.8.72-workspace-validation/Capu-0.8.72-windows-" + arch + "-setup.exe");
 }
+assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/windows-0.8.72-workspace-validation');
+async function checkReleasePromotion() {
+  const app = new Component();
+  function release(version) {
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({
+      tag_name: 'v'+version,
+      assets: ['x64','arm64'].map(arch=>({state:'uploaded',name:'Capu-'+version+'-windows-'+arch+'-setup.exe'}))
+    }) });
+  }
+  release('0.8.71');
+  await app.componentDidMount();
+  assert.equal(app.state.desktopTag, 'windows-0.8.72-workspace-validation');
+  release('0.8.72');
+  await app.componentDidMount();
+  assert.equal(app.state.desktopTag, 'v0.8.72');
+  assert.ok(app.renderVals().downloads.find(row=>row.t==='Windows 11 · x64').href.includes('/download/v0.8.72/'));
+}
+checkReleasePromotion().catch(error => { console.error(error); process.exitCode=1; });
 assert.equal(view.heroSrc, window.__resources.appCanvas + '#bare=1');
 assert.equal(view.heroLooks.find(option => option.selected).t, 'Liquid Glass');
 assert.equal(view.lookOpts.find(option => option.selected).t, 'Tinted');

@@ -828,7 +828,7 @@ const LOOKS = {
   full: { t: "Full", g: { on: true, style: "full", panes: "glass", opacity: 50 }, d: "Glass on panes too. Opt-in, and drops to Tinted on Low Power." }
 };
 class Component extends DCLogic {
-  state = { w: {}, playing: {}, heroLook: "tinted", look: "tinted", windowsVersion: "0.8.71" };
+  state = { w: {}, playing: {}, heroLook: "tinted", look: "tinted", desktopVersion: "0.8.72", desktopTag: "windows-0.8.72-workspace-validation" };
   async componentDidMount() {
     this.releaseRequest = new AbortController();
     try {
@@ -838,10 +838,10 @@ class Component extends DCLogic {
       const match = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name);
       if (!match || !Array.isArray(release.assets)) return;
       const version = match[1];
-      if (version.localeCompare(this.state.windowsVersion, "en", { numeric: true }) <= 0) return;
+      if (release.tag_name === this.state.desktopTag || version.localeCompare(this.state.desktopVersion, "en", { numeric: true }) < 0) return;
       const complete = ["x64", "arm64"].every(arch =>
         release.assets.some(asset => asset.state === "uploaded" && asset.name === `Capu-${version}-windows-${arch}-setup.exe`));
-      if (complete && !this.releaseRequest.signal.aborted) this.setState({ windowsVersion: version });
+      if (complete && !this.releaseRequest.signal.aborted) this.setState({ desktopVersion: version, desktopTag: release.tag_name });
     } catch {} // The last published installers are already linked.
   }
   _ifr = {};
@@ -868,7 +868,8 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state;
     const release = "https://github.com/harshach/Capu-Releases/releases";
-    const windowsInstaller = arch => `${release}/download/v${st.windowsVersion}/Capu-${st.windowsVersion}-windows-${arch}-setup.exe`;
+    const preview = !st.desktopTag.startsWith("v");
+    const windowsInstaller = arch => `${release}/download/${st.desktopTag}/Capu-${st.desktopVersion}-windows-${arch}-setup.exe`;
     return {
       heroRef: this.refFor("hero"), heroSrc: RES("appCanvas", "Capu.dc.html") + "#bare=1", heroFrame: this.frame("hero", 800).replace("background:#121314;", "background:transparent;"),
       heroIfr: this.ifrRef("hero"), heroLoad: () => this.sendLook("hero", st.heroLook),
@@ -1008,7 +1009,7 @@ class Component extends DCLogic {
         ["Layouts that follow you", "Save a layout once and every session opens with it. Hidden blocks come back next time.", "#FCD34D"],
         ["Updates without the fuss", "A glowing button when a new version is ready, a quick restart, and a friendly note on what changed.", "#5EEAD4"]
       ].map(([t, d, c]) => ({ t, d, bar: "display:block;width:28px;height:4px;border-radius:999px;margin-bottom:8px;background:" + c + ";" })),
-      downloads: [["Download for Mac", "Apple silicon · macOS 27+", true], ["Linux", "tar.gz · Arch packages", false], ["Windows 11 · x64", "Intel or AMD · installer", false, windowsInstaller("x64")], ["Windows 11 · ARM64", "Arm-based PCs · installer", false, windowsInstaller("arm64")], ["iPhone", "TestFlight · release notes", false]].map(([t, sub, pri, href = release + "/latest"]) => ({ t, sub, href,
+      downloads: [["Download for Mac", "Apple silicon · macOS 27+", true], ["Linux", preview ? "Preview · tar.gz and Arch packages" : "tar.gz · Arch packages", false, release + "/tag/" + st.desktopTag], ["Windows 11 · x64", preview ? "Intel or AMD · preview installer" : "Intel or AMD · installer", false, windowsInstaller("x64")], ["Windows 11 · ARM64", preview ? "Arm-based PCs · preview installer" : "Arm-based PCs · installer", false, windowsInstaller("arm64")], ["iPhone", "TestFlight · release notes", false]].map(([t, sub, pri, href = release + "/latest"]) => ({ t, sub, href,
         css: "min-height:54px;padding:8px 20px;box-sizing:border-box;border-radius:16px;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:15px;font-weight:650;" + (pri ? "background:#17151F;color:#FFFFFF;" : "background:rgba(23,21,31,0.07);color:#17151F;box-shadow:inset 0 0 0 1px rgba(23,21,31,0.12);"),
         subCss: "font-size:12px;font-weight:500;opacity:" + (pri ? 0.65 : 0.6) + ";" }))
     };
