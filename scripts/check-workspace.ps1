@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$Executable,
     [Parameter(Mandatory)][string]$ScreenshotDirectory,
-    [switch]$Populated
+    [switch]$Populated,
+    [string]$SessionTitle
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Drawing
@@ -42,6 +43,10 @@ function Control($parent, [string]$name, $type=$null, [int]$timeout=45) {
 }
 function Press($control) {
     $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Dismiss-Dialog($inside) {
+    $inside.SetFocus()
+    (New-Object -ComObject WScript.Shell).SendKeys('{ESC}')
 }
 function Capture([string]$name) {
     $b=$window.Current.BoundingRectangle
@@ -88,11 +93,11 @@ try {
         Press (Control $window $appearance $button)
         $null=Control $window 'Linux environment' $button
     }
-    Press (Control $window 'Close' $button)
+    Dismiss-Dialog (Control $window 'Linux environment' $button)
     Press (Control $window 'Pair a machine' $button)
-    $null=Control $window 'Pairing code or ticket' ([Windows.Automation.ControlType]::Edit)
+    $ticket=Control $window 'Pairing code or ticket' ([Windows.Automation.ControlType]::Edit)
     Capture 'workspace-pair'
-    Press (Control $window 'Close' $button)
+    Dismiss-Dialog $ticket
     if($Populated) {
         Press (Control $window 'New session' $button)
         $prompt=Control $window 'Session prompt' ([Windows.Automation.ControlType]::Edit)
@@ -114,12 +119,12 @@ try {
         if([Math]::Abs($bounds.prompt.width-786) -gt 2 -or [Math]::Abs($bounds.prompt.height-172) -gt 2){
             throw "Prompt geometry differs from the prototype: $($bounds.prompt | ConvertTo-Json -Compress)"
         }
-        (New-Object -ComObject WScript.Shell).SendKeys('{ESC}')
-        $session=$window.FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ClassNameProperty,'session-row')) |
-            Where-Object {!$_.Current.IsOffscreen} | Select-Object -First 1
-        if(!$session) {
-            $buttons=$window.FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty,$button))
-            $session=$buttons | Where-Object {$_.Current.Name -match 'wsl-check|paired-check|capu-release-check|QA session'} | Select-Object -First 1
+        Dismiss-Dialog $prompt
+        if($SessionTitle) {
+            $session=Control $window $SessionTitle $button
+        } else {
+            $session=$window.FindAll($tree,[Windows.Automation.PropertyCondition]::new($auto::ClassNameProperty,'session-row')) |
+                Where-Object {!$_.Current.IsOffscreen} | Select-Object -First 1
         }
         if(!$session){throw 'The seeded Host session was absent from its project.'}
         Press $session
