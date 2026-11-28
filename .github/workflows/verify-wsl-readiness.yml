@@ -56,6 +56,9 @@ jobs:
         env:
           CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
+      - name: Choose a desktop size for comparison with the Windows design
+        if: matrix.arch == 'x64'
+        run: python scripts/choose-test-display.py
       - name: Check the installed workspace, materials, pairing and session layout
         shell: powershell
         run: |
