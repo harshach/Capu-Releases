@@ -41,11 +41,17 @@ function Press-Button($window, $label) {
     $button = Find-Control $window $tree $label ([Windows.Automation.ControlType]::Button)
     Invoke-CapuAutomationButton $button
 }
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-address=127.0.0.1 --remote-debugging-port=9227'
 $installed = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
 $directory = Join-Path $installed.InstallLocation $installed.BuildFolder
-Start-Process (Join-Path $directory Capu.exe)
-$rootWindow = Find-Control $auto::RootElement $child 'Capu' ([Windows.Automation.ControlType]::Window)
+$app = Start-Process (Join-Path $directory Capu.exe) -PassThru
+$end = [DateTime]::UtcNow.AddSeconds(65)
+do {
+    $app.Refresh()
+    if ($app.HasExited) { throw "Capu exited with $($app.ExitCode)." }
+    if ($app.MainWindowHandle -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 250 }
+} until ($app.MainWindowHandle -ne [IntPtr]::Zero -or [DateTime]::UtcNow -gt $end)
+if ($app.MainWindowHandle -eq [IntPtr]::Zero) { throw 'The new Capu window did not appear.' }
+$rootWindow = $auto::FromHandle($app.MainWindowHandle)
 Press-Button $rootWindow 'Pair a machine'
 $edit = Find-Control $rootWindow $tree '' ([Windows.Automation.ControlType]::Edit)
 $edit.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue([IO.File]::ReadAllText($TicketPath).Trim())
@@ -53,8 +59,24 @@ Press-Button $rootWindow 'Pair'
 $labelFile = Join-Path $env:RUNNER_TEMP 'release-workspace-label'
 python (Join-Path $PSScriptRoot 'release-paired-session.py') $labelFile
 if ($LASTEXITCODE -ne 0) { throw 'The paired session check failed.' }
-node (Join-Path $PSScriptRoot 'check-picker.mjs') $labelFile
-if($LASTEXITCODE){throw 'The Linux workspace did not open from the machine picker.'}
+$expected=[IO.File]::ReadAllText($labelFile)
+$buttonType=[Windows.Automation.ControlType]::Button
+$null=Find-Control $rootWindow $tree 'codex' $buttonType
+Press-Button $rootWindow 'codex'
+$null=Find-Control $rootWindow $tree 'Conversation' $buttonType
+Write-Host 'Opened the live paired Linux session from Windows Home.'
+Press-Button $rootWindow 'Machines'
+try {
+    $choice=Find-Control $rootWindow $tree $expected $buttonType 8
+} catch {
+    $picker=Find-Control $rootWindow $tree 'Machines' $buttonType
+    $picker.SetFocus()
+    (New-Object -ComObject WScript.Shell).SendKeys(' ')
+    $choice=Find-Control $rootWindow $tree $expected $buttonType 14
+}
+Invoke-CapuAutomationButton $choice
+Press-Button $rootWindow 'Settings'
+Press-Button $rootWindow 'Workspace tools'
 $toolWindow = Find-Control $auto::RootElement $child ('Capu ' + [char]0x00b7 + ' Set up') ([Windows.Automation.ControlType]::Window)
 $deadline = [DateTime]::UtcNow.AddSeconds(90)
 do {
