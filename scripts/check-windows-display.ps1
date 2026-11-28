@@ -171,6 +171,10 @@ function Invoke-Button($window, $label) {
     $pattern = $null
     if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
         $pattern.Invoke()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Toggle()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+        $pattern.Select()
     } elseif ($button.Current.NativeWindowHandle -and $button.Current.ClassName -ieq 'Button') {
         if (![DisplayTestWindow]::PostMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5,
             [IntPtr]::Zero, [IntPtr]::Zero)) { throw "Could not click the native $label button." }

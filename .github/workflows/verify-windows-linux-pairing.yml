@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP"
-          openssl req -new -x509 -newkey rsa:3072 -nodes -keyout recipient-key.pem -out recipient.crt -days 1 -subj '//CN=Release check' 2>/dev/null
+          MSYS2_ARG_CONV_EXCL='*' openssl req -new -x509 -newkey rsa:3072 -nodes -keyout recipient-key.pem -out recipient.crt -days 1 -subj '/CN=Release check' 2>/dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: recipient-${{ github.run_attempt }}
