@@ -66,7 +66,7 @@ function Capture([string]$name) {
         $bitmap.Save((Join-Path $ScreenshotDirectory "$name.png"),[Drawing.Imaging.ImageFormat]::Png)
     } finally {$g.Dispose();$bitmap.Dispose()}
 }
-function Measure($element,[string]$name) {
+function Measure-ControlBounds($element,[string]$name) {
     $r=$element.Current.BoundingRectangle
     $b=$window.Current.BoundingRectangle
     $bounds[$name]=@{x=($r.X-$b.X)/$scale;y=($r.Y-$b.Y)/$scale;width=$r.Width/$scale;height=$r.Height/$scale}
@@ -109,14 +109,14 @@ try {
         $prompt.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Verify this workspace')
         $null=Control $window 'Project' ([Windows.Automation.ControlType]::ComboBox)
         $null=Control $window 'Agent or preset' ([Windows.Automation.ControlType]::ComboBox)
-        Measure $prompt 'prompt'
+        Measure-ControlBounds $prompt 'prompt'
         $ancestor=$prompt
         for($i=0;$i -lt 10;$i++) {
             $ancestor=[Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($ancestor)
             if(!$ancestor){break}
             $r=$ancestor.Current.BoundingRectangle
             if($r.Width/$scale -gt 790 -and $r.Width/$scale -lt 850 -and $r.Height/$scale -gt 300){
-                Measure $ancestor 'dialog'
+                Measure-ControlBounds $ancestor 'dialog'
                 break
             }
         }
