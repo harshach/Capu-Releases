@@ -32,7 +32,8 @@ jobs:
           if ($manifest -notcontains "$sum  $file") { throw 'Published checksum mismatch.' }
           & 7z x -y "-o$env:RUNNER_TEMP\package" "$env:RUNNER_TEMP\$file" | Out-Null
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $exe = (Get-ChildItem "$env:RUNNER_TEMP\package" -Recurse -Filter CapuSetupUI.exe | Select-Object -First 1).FullName
+          $app = (Get-ChildItem "$env:RUNNER_TEMP\package" -Recurse -Filter host-payload.json | Select-Object -First 1).Directory.FullName
+          $exe = Join-Path $app 'CapuSetupUI.exe'
           "SETUP_EXE=$exe" >> $env:GITHUB_ENV
           python .\scripts\read-setup-probe.py "$exe"
       - name: Test the corrected setup before installing any Linux distribution
