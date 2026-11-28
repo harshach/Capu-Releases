@@ -838,6 +838,7 @@ class Component extends DCLogic {
       const match = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name);
       if (!match || !Array.isArray(release.assets)) return;
       const version = match[1];
+      if (version.localeCompare(this.state.windowsVersion, "en", { numeric: true }) <= 0) return;
       const complete = ["x64", "arm64"].every(arch =>
         release.assets.some(asset => asset.state === "uploaded" && asset.name === `Capu-${version}-windows-${arch}-setup.exe`));
       if (complete && !this.releaseRequest.signal.aborted) this.setState({ windowsVersion: version });
