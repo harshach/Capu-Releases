@@ -63,7 +63,7 @@ $expected=[IO.File]::ReadAllText($labelFile)
 $buttonType=[Windows.Automation.ControlType]::Button
 $null=Find-Control $rootWindow $tree 'codex' $buttonType
 Press-Button $rootWindow 'codex'
-$null=Find-Control $rootWindow $tree 'Conversation' $buttonType
+$null=Find-Control $rootWindow $tree 'Message' ([Windows.Automation.ControlType]::Edit)
 Write-Host 'Opened the live paired Linux session from Windows Home.'
 Press-Button $rootWindow 'Machines'
 try {
