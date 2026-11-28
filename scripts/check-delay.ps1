@@ -8,8 +8,10 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class SetupStartupTest {
-    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint msg, UIntPtr w, IntPtr l);
-    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    public static void SignalStartupTimer(IntPtr window) { SendMessage(window, 0x0113, new UIntPtr(2), IntPtr.Zero); }
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint msg, UIntPtr w, IntPtr l);
+    public static IntPtr Status(IntPtr parent) { return FindWindowEx(parent, IntPtr.Zero, "Static", null); }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder text, int size);
 }
 '@
@@ -22,13 +24,13 @@ try {
         $window = $app.MainWindowHandle
         $status = [IntPtr]::Zero
         if ($window -ne [IntPtr]::Zero) {
-            $status = [SetupStartupTest]::FindWindowEx($window, [IntPtr]::Zero, 'Static', $null)
+            $status = [SetupStartupTest]::Status($window)
         }
         if ($status -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 10 }
     } until ($status -ne [IntPtr]::Zero -or [DateTime]::UtcNow -gt $until)
-    if ($status -eq [IntPtr]::Zero) { throw 'The native setup status did not appear.' }
+    if ($status -eq [IntPtr]::Zero) { throw "The native setup status did not appear in '$($app.MainWindowTitle)'." }
     # WM_TIMER with the startupTimer ID sends the same message Windows posts after 30 seconds.
-    [void][SetupStartupTest]::SendMessage($window,0x0113,[UIntPtr]2,[IntPtr]::Zero)
+    [SetupStartupTest]::SignalStartupTimer($window)
     $message = [Text.StringBuilder]::new(256)
     [void][SetupStartupTest]::GetWindowText($status,$message,$message.Capacity)
     if (!$message.ToString().StartsWith('Waiting for the setup page')) {
