@@ -43,4 +43,4 @@ If you use `www`, point its CNAME record to `harshach.github.io`. After GitHub i
 
 The hero's **Download for Mac** link and the platform download cards open the [latest GitHub release](https://github.com/harshach/Capu-Releases/releases/latest). GitHub keeps this destination current as new versions are published.
 
-The release includes Mac downloads for Apple silicon on macOS 27+, Linux tarballs and Arch packages, and Windows 11 installers for x64 and ARM64. The iPhone card points to the release notes for TestFlight information. No public TestFlight invitation or App Store link is configured.
+The release includes Mac downloads for Apple silicon on macOS 27+, Linux tarballs and Arch packages, and Windows 11 installers for x64 and ARM64. Windows buttons download each architecture directly and update when the latest release has both installers. The iPhone card points to the release notes for TestFlight information. No public TestFlight invitation or App Store link is configured.
