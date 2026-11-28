@@ -13,7 +13,7 @@ jobs:
           - { arch: x64, runner: windows-2025, msiDigest: 2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa }
           - { arch: arm64, runner: windows-11-arm, msiDigest: 0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v6
         with:
@@ -35,12 +35,29 @@ jobs:
           $exe = (Get-ChildItem "$env:RUNNER_TEMP\package" -Recurse -Filter CapuSetupUI.exe | Select-Object -First 1).FullName
           "SETUP_EXE=$exe" >> $env:GITHUB_ENV
           python .\scripts\read-setup-probe.py "$exe"
+      - name: Test the corrected setup before installing any Linux distribution
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $name = "CapuSetupUI-$env:ARCH.exe"
+          gh release download windows-0.8.71-validation -R $env:GITHUB_REPOSITORY -p $name -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item (Join-Path $env:RUNNER_TEMP $name) $env:SETUP_EXE -Force
+          if ($env:ARCH -eq 'arm64') { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode missing }
+          else { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready }
       - name: Check the installed Microsoft WSL package
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
           MSI_SUM: ${{ matrix.msiDigest }}
         run: |
+          if($env:ARCH -eq 'x64') {
+            & wsl.exe --version
+            if ($LASTEXITCODE) { throw 'The x64 runner should already have Microsoft WSL installed.' }
+            return
+          }
           $name = "wsl.3.0.5.0.$env:ARCH.msi"
           $path = Join-Path $env:RUNNER_TEMP $name
           curl.exe -fsSL "https://github.com/microsoft/WSL/releases/download/3.0.5/$name" -o "$path"
@@ -50,3 +67,6 @@ jobs:
           Write-Host "Microsoft WSL installer exit $($result.ExitCode)"
           Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" | Select-Object Name, InstallState
           python .\scripts\read-setup-probe.py $env:SETUP_EXE
+      - name: Open the managed Ubuntu setup in the installed WSL
+        shell: powershell
+        run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
