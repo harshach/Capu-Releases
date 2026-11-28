@@ -1,6 +1,8 @@
 # Capu website
 
-The capu.ai marketing site follows the supplied **Capu Website v2 2** design. The static page in `site/` includes interactive feature previews, Classic and Liquid Glass appearance controls, and the Capu and Conductor comparison. The seven feature sections use eight live demo bundles, with the desktop preview also used in the hero and appearance section. The exported runtime and assets are local, so there is no install or build step.
+[Download Capu for Windows, macOS or Linux](https://capu.build/#download) · [Latest GitHub release](https://github.com/harshach/Capu-Releases/releases/latest)
+
+The capu.build marketing site follows the supplied **Capu Website v2 2** design. The static page in `site/` includes interactive feature previews, Classic and Liquid Glass appearance controls, and the Capu and Conductor comparison. The seven feature sections use eight live demo bundles, with the desktop preview also used in the hero and appearance section. The exported runtime and assets are local, so there is no install or build step.
 
 ## Preview
 

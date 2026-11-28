@@ -884,15 +884,15 @@ class Component extends DCLogic {
         { t: "Readable first", d: "Dialogs use heavier blur so text behind never competes. Reduce Transparency and Low Power are respected automatically." }
       ],
       cmpHi: [
-        ["Mac and Linux, not just Mac", "Capu runs on macOS and Linux, with an iPhone app for both. Conductor is macOS only for now; Windows and Linux are on a waitlist.", "#86EFAC"],
+        ["Desktop platforms", "Capu runs on macOS, Linux and Windows 11, with an iPhone app for paired machines. Conductor is macOS only for now; Windows and Linux are on a waitlist.", "#86EFAC"],
         ["Your machines, not someone's cloud", "Run agents on your laptop, a studio Mac, a devbox or a VPS, all in one list. Code never leaves the box it lives on.", "#60A5FA"],
         ["Quit the app, agents keep going", "Close Capu or update it and every session carries on. Conductor's local sessions end when you close the app; only its cloud workspaces continue.", "#FCD34D"],
         ["Any CLI agent, even your own", "Claude Code, Codex, Cursor and OpenCode, plus Gemini, Amp or any command you add. Conductor supports those first four.", "#C4B5FD"]
       ].map(([t, d, c]) => ({ t, d, bar: "display:block;width:28px;height:4px;border-radius:999px;margin-bottom:4px;background:" + c + ";" })),
       cmpRows: [
-        ["Platforms", "macOS, Linux and iPhone", "macOS and iOS. Windows and Linux not yet available"],
+        ["Platforms", "macOS, Linux, Windows 11 and iPhone", "macOS and iOS. Windows and Linux not yet available"],
         ["Agents", "Any CLI agent: Claude Code, Codex, Gemini, Cursor, Amp, OpenCode, or your own command", "Claude Code, Codex, Cursor and OpenCode"],
-        ["Where agents run", "Any Mac or Linux box you pair with a short code, shown together in one list", "Your Mac, or Conductor Cloud sandboxes (Vercel, us-east-1) on paid plans"],
+        ["Where agents run", "Mac, Linux and Windows PCs with WSL 2, with paired sessions together in one list", "Your Mac, or Conductor Cloud sandboxes (Vercel, us-east-1) on paid plans"],
         ["When you close the app", "Agents keep running. Reopen and catch up", "Local sessions end. Cloud workspaces continue"],
         ["Your code and chats", "Stay on your machines. Capu only syncs session state", "Local stays on your Mac. Cloud chats are stored on Conductor's servers"],
         ["Answering agents", "Notch, Edge rail and iPhone Lock Screen, with one-key answers", "Desktop app, iOS app and API"],
