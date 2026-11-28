@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string] $Installer,
     [string] $ScreenshotDirectory,
-    [switch] $InstallAndOpen
+    [switch] $InstallAndOpen,
+    [switch] $CheckRecovery
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -15,7 +16,6 @@ using System.Runtime.InteropServices;
 public static class DisplayTestWindow {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 }
@@ -111,6 +111,28 @@ $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $uninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
 if ($InstallAndOpen -and ((Test-Path "HKCU:\$uninstallKey") -or (Test-Path "HKLM:\$uninstallKey"))) {
     throw 'The installation check requires a clean Windows account and machine without an existing Capu install.'
+}
+if ($CheckRecovery) {
+    # A file cannot be used for the browser's user data directory. Only the child inherits the override.
+    $invalidProfile = [IO.Path]::GetTempFileName()
+    $previousProfile = $env:WEBVIEW2_USER_DATA_FOLDER
+    try {
+        try {
+            $env:WEBVIEW2_USER_DATA_FOLDER = $invalidProfile
+            $recoveryProcess = Start-Process -FilePath $Installer -PassThru
+        } finally { $env:WEBVIEW2_USER_DATA_FOLDER = $previousProfile }
+        $recovery = Wait-Page 'Capu Setup' 'Install with default settings' 'Cancel'
+        Assert-Rendered $recovery 'display-recovery.png'
+        Invoke-Button $recovery 'Cancel'
+        if (!$recoveryProcess.WaitForExit(10000)) { throw 'Recovery Cancel did not close setup.' }
+        Write-Host 'The native recovery window displayed a working Cancel action and a default install action.'
+    } finally {
+        if ($recoveryProcess) {
+            if (!$recoveryProcess.HasExited) { Close-Window $recovery }
+            $recoveryProcess.Dispose()
+        }
+        Remove-Item -LiteralPath $invalidProfile -Force
+    }
 }
 $installerProcess = Start-Process -FilePath $Installer -PassThru
 try {

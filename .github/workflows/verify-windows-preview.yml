@@ -30,7 +30,7 @@ jobs:
         shell: powershell
         run: |
           $installer = (Get-ChildItem "$env:RUNNER_TEMP\capu-download" -Filter *.exe).FullName
-          & .\scripts\check-windows-display.ps1 -Installer $installer -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\setup-images"
+          & .\scripts\check-windows-display.ps1 -Installer $installer -InstallAndOpen -CheckRecovery -ScreenshotDirectory "$env:RUNNER_TEMP\setup-images"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
