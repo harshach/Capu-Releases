@@ -3,15 +3,15 @@ on:
   push:
     branches: [verify/windows-wsl-readiness-0.8.71]
 permissions:
-  contents: read
+  contents: write
 jobs:
   detection:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { arch: x64, runner: windows-2025, msiDigest: 2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa }
-          - { arch: arm64, runner: windows-11-arm, msiDigest: 0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157 }
+          - { arch: x64, wizardDigest: 33caed73ee2be0ed954ff6a3567db0b1de3b479618b93a6e201cac6d50ce804f, runner: windows-2025, msiDigest: 2313efc5873e3f8552f42e77f950fabd913c0289078fa89d2100f3421a525eaa }
+          - { arch: arm64, wizardDigest: f88cf816813ac16524c7a932ea600d642d9a95a321f588a7a41306bc0f54a6dd, runner: windows-11-arm, msiDigest: 0596d4e3f4df1d7c78eed39ac83576863a9fd663c90fac35f76ba7d2c8d79157 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 24
     steps:
@@ -45,6 +45,7 @@ jobs:
           $name = "CapuSetupUI-$env:ARCH.exe"
           gh release download windows-0.8.71-validation -R $env:GITHUB_REPOSITORY -p $name -D $env:RUNNER_TEMP
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash -ne "${{ matrix.wizardDigest }}") { throw "Unexpected preview digest" }
           Copy-Item (Join-Path $env:RUNNER_TEMP $name) $env:SETUP_EXE -Force
           if ($env:ARCH -eq 'arm64') { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode missing }
           else { .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready }
