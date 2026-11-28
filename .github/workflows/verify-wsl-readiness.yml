@@ -1,7 +1,7 @@
 name: Verify Windows WSL release
 on:
   push:
-    branches: [verify/windows-wsl-readiness-0.8.71]
+    branches: [verify/windows-0.8.71-stable-wsl]
 permissions:
   contents: write
 jobs:
@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $name = "Capu-0.8.71-windows-$env:ARCH-setup.exe"
-          $tag = 'windows-0.8.71-validation'
+          $tag = 'windows-0.8.71-stable-validation'
           gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p "$name.sha256" -D $env:RUNNER_TEMP
           if ($LASTEXITCODE) { throw 'Could not download the staged installer.' }
           $sum = (Get-FileHash (Join-Path $env:RUNNER_TEMP $name)).Hash.ToLowerInvariant()
