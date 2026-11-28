@@ -78,3 +78,14 @@ jobs:
           name: wsl-${{ matrix.arch }}
           path: ${{ runner.temp }}/wsl-images
           retention-days: 3
+  upgrade:
+    name: Repair or update from 0.8.70
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Upgrade through the public installer and open the corrected wizard
+        shell: powershell
+        run: .\scripts\check-windows-upgrade.ps1
