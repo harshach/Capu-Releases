@@ -136,7 +136,7 @@ async function checkReleasePromotion() {
   release('0.8.72');
   await app.componentDidMount();
   assert.equal(app.state.desktopTag, 'v0.8.72');
-  assert.match(app.renderVals().downloads.find(row=>row.t==='Windows 11 · x64').href, /download\/v0\.8\.72\//);
+  assert.ok(app.renderVals().downloads.find(row=>row.t==='Windows 11 · x64').href.includes('/download/v0.8.72/'));
 }
 checkReleasePromotion().catch(error => { console.error(error); process.exitCode=1; });
 assert.equal(view.heroSrc, window.__resources.appCanvas + '#bare=1');
