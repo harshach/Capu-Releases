@@ -55,6 +55,10 @@ jobs:
         env:
           CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
+      - name: Install and verify the genuine Claude Code CLI in the prepared WSL user account
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: python scripts/check-wsl-claude.py "$env:SETUP_EXE"
       - name: Check the installed workspace, materials, pairing and session layout
         shell: powershell
         run: |
