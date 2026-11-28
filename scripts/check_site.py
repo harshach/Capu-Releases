@@ -119,11 +119,14 @@ const heroMessages = [], looksMessages = [];
 let view = component.renderVals();
 for (const arch of ["x64", "arm64"]) {
   const link = view.downloads.find(row => row.t.toLowerCase() === "windows 11 · " + arch);
-  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/desktop-0.8.72-preview.2/Capu-0.8.72-windows-" + arch + "-setup.exe");
+  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/v0.8.72/Capu-0.8.72-windows-" + arch + "-setup.exe");
 }
-assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/desktop-0.8.72-preview.2');
+assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/v0.8.72');
+assert.equal(view.downloads.find(row => row.t === 'Download for Mac').href, 'https://github.com/harshach/Capu-Releases/releases/download/v0.8.72/Capu-0.8.72.dmg');
 async function checkReleasePromotion() {
   const app = new Component();
+  app.state.desktopTag = 'desktop-0.8.72-preview.2';
+  assert.ok(app.renderVals().downloads.find(row => row.t === 'Download for Mac').href.endsWith('/latest'));
   function release(version) {
     globalThis.fetch = async () => ({ ok: true, json: async () => ({
       tag_name: 'v'+version,
