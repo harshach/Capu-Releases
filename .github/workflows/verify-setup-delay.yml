@@ -1,0 +1,26 @@
+name: Verify the Windows setup startup timer
+on:
+  push:
+    branches: [verify/windows-0.8.72-slow-webview]
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Open the real setup window after its timer
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          gh release download desktop-0.8.72-preview.2 -R $env:GITHUB_REPOSITORY -p setup-delay-x64-check.zip -D $env:RUNNER_TEMP
+          $file=Join-Path $env:RUNNER_TEMP 'setup-delay-x64-check.zip'
+          if((Get-FileHash $file).Hash -ne '4496ffce8394148a2eddb982e315d472e6d81b3ee1fed63dfc5a6f2d1e6be989'){throw 'Unexpected setup helper package.'}
+          $dir=Join-Path $env:RUNNER_TEMP 'capu-setup'
+          Expand-Archive $file $dir
+          .\scripts\check-delay.ps1 -Executable (Join-Path $dir 'CapuSetupUI.exe')
