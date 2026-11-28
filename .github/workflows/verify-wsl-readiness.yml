@@ -36,6 +36,9 @@ jobs:
           $exe=Join-Path (Join-Path $reg.InstallLocation $reg.BuildFolder) CapuSetupUI.exe
           if (!(Test-Path $exe)) { throw 'The installed setup helper is missing.' }
           "SETUP_EXE=$exe" | Out-File -Encoding UTF8 -Append $env:GITHUB_ENV
+      - name: Let a delayed startup still open the actual setup page
+        shell: powershell
+        run: .\scripts\check-setup-start-delay.ps1 -Executable $env:SETUP_EXE
       - name: Verify older inbox WSL, unavailable telemetry and explicit platform errors
         shell: pwsh
         run: python .\scripts\read-setup-probe.py "$env:SETUP_EXE" --cases
