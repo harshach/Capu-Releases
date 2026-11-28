@@ -29,7 +29,7 @@ function Inspect($label,$target) {
 $reg=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Capu.Windows'
 $exe=Join-Path (Join-Path $reg.InstallLocation $reg.BuildFolder) 'Capu.exe'
 New-Item 'HKCU:\Software\Capu\Windows' -Force | Out-Null
-New-ItemProperty 'HKCU:\Software\Capu\Windows' -Name EnvironmentSetupSeen -Value '1' -Force | Out-Null
+New-ItemProperty 'HKCU:\Software\Capu\Windows' -Name SetupSeen -Value '1' -Force | Out-Null
 foreach($case in @('default','full')) {
     if($case -eq 'full'){$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--force-renderer-accessibility=complete'}
     $proc=Start-Process $exe -PassThru
