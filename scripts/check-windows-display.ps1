@@ -85,6 +85,25 @@ function Wait-Page($title, $buttonName, $expectedCopy, $timeoutSeconds = 75) {
     throw "Could not locate visible '$buttonName' and '$expectedCopy' in '$title'."
 }
 
+function Assert-SetupChoices($window, [switch]$InstallerPage) {
+    $radioType = [System.Windows.Automation.PropertyCondition]::new(
+        $element::ControlTypeProperty, [System.Windows.Automation.ControlType]::RadioButton)
+    $radios = @($window.FindAll($descendants, $radioType) | Where-Object { !$_.Current.IsOffscreen })
+    if ($InstallerPage) {
+        $names = @($radios | ForEach-Object { $_.Current.Name })
+        if ($names.Count -ne 2 -or !($names -like 'Just for me (recommended)*') -or
+            !($names -like 'Everyone who uses this PC*')) {
+            throw "Expected exactly the two installation scopes. Found: $($names -join ', ')"
+        }
+    } elseif ($radios.Count -ne 0) {
+        throw 'First run displayed a mode selector.'
+    }
+    foreach ($obsolete in @('Where will your agents run?', 'Connect to a remote Host', 'Local agents on this PC', 'Windows (PowerShell)')) {
+        $control = $window.FindFirst($descendants, (Name-Condition $obsolete))
+        if ($control -and !$control.Current.IsOffscreen) { throw "Setup offered the retired choice '$obsolete'." }
+    }
+}
+
 function Assert-Rendered($window, $fileName) {
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     [void][DisplayTestWindow]::SetForegroundWindow($handle)
@@ -171,6 +190,7 @@ if ($CheckRecovery) {
 $installerProcess = Start-Process -FilePath $Installer -PassThru
 try {
     $setup = Wait-Page 'Capu Setup' 'Install' 'Install Capu'
+    Assert-SetupChoices $setup -InstallerPage
     Assert-Rendered $setup 'installer.png'
     if ($InstallAndOpen) {
         Invoke-Button $setup 'Install'
@@ -197,6 +217,7 @@ try {
         $wizardProcess = Start-Process -FilePath $helper -ArgumentList '--environment' -PassThru
     }
     $wizard = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'Set up this PC'
+    Assert-SetupChoices $wizard
     Assert-Rendered $wizard 'linux-setup.png'
     Invoke-Button $wizard 'Continue to Capu'
     if ($InstallAndOpen) {
@@ -221,6 +242,7 @@ if ($InstallAndOpen) {
     $updateProcess = Start-Process -FilePath $Installer -PassThru
     try {
         $repair = Wait-Page 'Capu Setup' 'Repair or update' 'Update or repair Capu'
+        Assert-SetupChoices $repair -InstallerPage
         Assert-Rendered $repair 'update.png'
         Invoke-Button $repair 'Cancel'
         if (!$updateProcess.WaitForExit(10000)) { throw 'The update window did not close.' }
