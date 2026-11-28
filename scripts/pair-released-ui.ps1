@@ -16,6 +16,15 @@ function Find-Control($parent, $scope, $name, $type, $waitSeconds=65) {
         try {
             foreach ($match in $parent.FindAll($scope,$condition)) {
                 if (!$match.Current.IsOffscreen) { return $match }
+                if ($name -eq 'Continue to Capu') {
+                    $scroll = $null
+                    try {
+                        if ($match.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern, [ref]$scroll)) {
+                            $scroll.ScrollIntoView()
+                        } else { $match.SetFocus() }
+                        if (!$match.Current.IsOffscreen) { return $match }
+                    } catch [System.InvalidOperationException] {}
+                }
             }
         } catch [Windows.Automation.ElementNotAvailableException] {}
         Start-Sleep -Milliseconds 350
@@ -52,5 +61,23 @@ do {
 if (!($labels -contains 'Installed') -or !($labels -contains 'Codex') -or
     !($labels -match 'to install tools or configure accounts')) { throw "No live Linux agent inventory in Workspace tools: $($labels -join ', ')" }
 if ($labels -contains 'Sign in to GitHub') { throw 'Owner login was offered on a paired machine.' }
-Press-Button $toolWindow 'Continue to Capu'
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public class CaptureWorkspaceWindow {
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+}
+'@
+$bounds = $toolWindow.Current.BoundingRectangle
+$bitmap = [Drawing.Bitmap]::new([int]$bounds.Width, [int]$bounds.Height)
+$graphics = [Drawing.Graphics]::FromImage($bitmap)
+try {
+    $dc = $graphics.GetHdc()
+    try { $captured = [CaptureWorkspaceWindow]::PrintWindow([IntPtr]$toolWindow.Current.NativeWindowHandle,$dc,2) }
+    finally { $graphics.ReleaseHdc($dc) }
+    if (!$captured) { throw 'Could not capture the paired workspace.' }
+    $bitmap.Save((Join-Path $env:RUNNER_TEMP 'paired-tools.png'),[Drawing.Imaging.ImageFormat]::Png)
+} finally { $graphics.Dispose(); $bitmap.Dispose() }
 Write-Host 'Windows Home paired the Linux Host. Workspace tools showed the remote Codex installation and identified where accounts are managed.'
+Press-Button $toolWindow 'Continue to Capu'

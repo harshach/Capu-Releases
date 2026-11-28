@@ -47,6 +47,12 @@ jobs:
         shell: powershell
         run: |
           & .\scripts\pair-released-ui.ps1 -TicketPath "$env:RUNNER_TEMP\ticket"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paired-tools-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired-tools.png
+          retention-days: 2
   linux:
     name: Linux Host
     runs-on: ubuntu-24.04-arm
