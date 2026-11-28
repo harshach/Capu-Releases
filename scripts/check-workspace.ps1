@@ -43,8 +43,19 @@ function Control($parent, [string]$name, $type=$null, [int]$timeout=45) {
     } while ([DateTime]::UtcNow -lt $until)
     throw "Control '$name' did not appear in the installed Windows workspace."
 }
-function Press($control) {
-    Invoke-CapuAutomationButton $control
+function Press([string]$name) {
+    $deadline=[DateTime]::UtcNow.AddSeconds(12)
+    do {
+        try {
+            $control=Control $window $name ([Windows.Automation.ControlType]::Button)
+            Invoke-CapuAutomationButton $control
+            return
+        } catch {
+            if ($_.Exception.GetBaseException() -isnot [Windows.Automation.ElementNotAvailableException]) { throw }
+            Start-Sleep -Milliseconds 200
+        }
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "The Windows control '$name' kept changing before activation."
 }
 function Dismiss-Dialog($inside) {
     $inside.SetFocus()
@@ -93,18 +104,18 @@ try {
         $null=Control $window $SessionTitle $button 120
     }
     Capture 'workspace-home'
-    Press (Control $window 'Settings' $button)
+    Press 'Settings'
     foreach($appearance in @('Solid','Acrylic','Liquid Glass')) {
-        Press (Control $window $appearance $button)
+        Press $appearance
         $null=Control $window 'Linux environment' $button
     }
     Dismiss-Dialog (Control $window 'Linux environment' $button)
-    Press (Control $window 'Pair a machine' $button)
+    Press 'Pair a machine'
     $ticket=Control $window 'Pairing code or ticket' ([Windows.Automation.ControlType]::Edit)
     Capture 'workspace-pair'
     Dismiss-Dialog $ticket
     if($Populated) {
-        Press (Control $window 'New session' $button)
+        Press 'New session'
         $prompt=Control $window 'Session prompt' ([Windows.Automation.ControlType]::Edit)
         $prompt.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Verify this workspace')
         $null=Control $window 'Project' ([Windows.Automation.ControlType]::ComboBox)
@@ -132,7 +143,7 @@ try {
                 Where-Object {!$_.Current.IsOffscreen} | Select-Object -First 1
         }
         if(!$session){throw 'The seeded Host session was absent from its project.'}
-        Press $session
+        Press $session.Current.Name
         $null=Control $window 'Conversation'
         $null=Control $window 'Plan'
         $null=Control $window 'Todos'
