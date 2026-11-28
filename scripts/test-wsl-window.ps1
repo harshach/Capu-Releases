@@ -86,13 +86,9 @@ try {
         $choose=Wait-Any $window @('Use an existing distribution')
         Save-Wizard $window 'existing-ubuntu.png'
         Press $choose
-        $picker=$window.FindFirst($scope::Descendants,[System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,[System.Windows.Automation.ControlType]::ComboBox))
-        $pattern=$picker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
-        $expectedName="$ExpectedDistribution "+[char]0xb7+' WSL 2'
-        if (!($pattern.GetCurrentSelection() | Where-Object {$_.Current.Name -eq $expectedName})) {
-            throw "The selection did not contain $expectedName"
-        }
-        Write-Host "The setup picker selected the existing registration: $expectedName"
+        $action=Wait-Any $window @('Use this distribution')
+        $detected=Wait-Any $window @("Capu found $ExpectedDistribution. Use an existing distribution or set up a separate Ubuntu environment for Capu.")
+        Write-Host "The setup wizard identified the default WSL 2 distribution and opened its setup form: $($detected.Current.Name)"
     }
     if($Mode -eq 'managed') {
         Save-Wizard $window 'wsl-detected.png'
