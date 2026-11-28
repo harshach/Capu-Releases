@@ -3,21 +3,17 @@ on:
   push:
     branches: [verify/windows-linux-pairing-0.8.70]
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   windows:
     name: Windows Controller
-    runs-on: windows-11-arm
+    runs-on: windows-2025
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          architecture: arm64
-          python-version: '3.13'
       - name: Create a one-run encryption key for the invitation
         shell: bash
         run: |
@@ -29,12 +25,10 @@ jobs:
           path: ${{ runner.temp }}/recipient.crt
           retention-days: 1
       - run: python scripts/download-release-check.py
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Install from the standard Windows download and open Home
         shell: powershell
         run: |
-          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.70-windows-arm64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
+          & .\scripts\check-windows-display.ps1 -Installer "$env:RUNNER_TEMP\Capu-0.8.70-windows-x64-setup.exe" -InstallAndOpen -ScreenshotDirectory "$env:RUNNER_TEMP\wizard"
       - name: Receive the fixture invitation
         shell: bash
         env:
@@ -55,21 +49,19 @@ jobs:
           retention-days: 2
   linux:
     name: Linux Host
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: python3 scripts/download-release-check.py
-        env:
-          GH_TOKEN: ${{ github.token }}
       - name: Start the release's Linux Host in a disposable account home
         run: |
           set -eu
           stage="$RUNNER_TEMP/linux"
           mkdir -p "$stage" "$RUNNER_TEMP/payload"
-          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.70-windows-arm64-setup.exe" >/dev/null
+          7z x -y "-o$stage" "$RUNNER_TEMP/Capu-0.8.70-windows-x64-setup.exe" >/dev/null
           payload=$(find "$stage" -name capu-linux.tar.gz -print -quit)
           tar -xzf "$payload" -C "$RUNNER_TEMP/payload"
           python3 scripts/release-fixture.py "$RUNNER_TEMP/payload/capu" "$RUNNER_TEMP/ticket"
