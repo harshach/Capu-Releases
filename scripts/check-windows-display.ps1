@@ -104,6 +104,21 @@ function Assert-SetupChoices($window, [switch]$InstallerPage) {
     }
 }
 
+function Wait-SetupResult($window, [string[]] $labels) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(75)
+    do {
+        foreach ($label in $labels) {
+            $control = $window.FindFirst($descendants, (Name-Condition $label))
+            if ($control -and !$control.Current.IsOffscreen) {
+                Write-Host "Windows setup reported '$label'."
+                return
+            }
+        }
+        Start-Sleep -Milliseconds 350
+    } while ([DateTime]::UtcNow -lt $deadline)
+    throw "Windows setup did not report its readiness result in '$($window.Current.Name)'."
+}
+
 function Assert-Rendered($window, $fileName) {
     $handle = [IntPtr]$window.Current.NativeWindowHandle
     [void][DisplayTestWindow]::SetForegroundWindow($handle)
@@ -205,6 +220,7 @@ $installerProcess = Start-Process -FilePath $Installer -PassThru
 try {
     $setup = Wait-Page 'Capu Setup' 'Install' 'Install Capu'
     Assert-SetupChoices $setup -InstallerPage
+    Wait-SetupResult $setup @('Linux sessions need one more step on this PC', 'Ready for local Linux sessions')
     Assert-Rendered $setup 'installer.png'
     if ($InstallAndOpen) {
         Invoke-Button $setup 'Install'
@@ -234,6 +250,8 @@ try {
     }
     $wizard = Wait-Page ('Capu ' + [char]0x00b7 + ' Set up') 'Continue to Capu' 'Set up this PC'
     Assert-SetupChoices $wizard
+    Wait-SetupResult $wizard @('Turn on and continue', 'Install WSL', 'Restart to firmware settings', 'Check again',
+        'Set up Linux', 'Open Storage settings', 'Open Windows Update', 'Try again', 'Restart now', 'Open Capu')
     Assert-Rendered $wizard 'linux-setup.png'
     Invoke-Button $wizard 'Continue to Capu'
     if ($InstallAndOpen) {
