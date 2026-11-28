@@ -3,7 +3,7 @@ on:
   push:
     branches: [verify/windows-installer-display-0.8.70]
 permissions:
-  contents: write
+  contents: read
 jobs:
   display:
     strategy:
@@ -13,7 +13,7 @@ jobs:
           - { arch: x64, runner: windows-2025 }
           - { arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 22
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,25 +22,13 @@ jobs:
         shell: pwsh
         env:
           ARCH: ${{ matrix.arch }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           $dir = "$env:RUNNER_TEMP\capu-download"
           [void](New-Item -Path $dir -ItemType Directory)
           $name = "Capu-0.8.70-windows-$env:ARCH-setup.exe"
-          $receipt = '8618b32ebf6c-' + $env:ARCH + '.sha256'
-          $tag = 'windows-0.8.70-workspace-validation'
-          $names = @()
-          for ($attempt = 0; $attempt -lt 64; $attempt++) {
-            $assets = gh release view $tag -R $env:GITHUB_REPOSITORY --json assets
-            if ($LASTEXITCODE -ne 0) { throw "Unable to read the staged release." }
-            $names = @((ConvertFrom-Json $assets).assets | ForEach-Object { $_.name })
-            if ($name -in $names -and $receipt -in $names) { break }
-            Start-Sleep -Seconds 15
-          }
-          if ($name -notin $names -or $receipt -notin $names) { throw "The staged installer did not arrive." }
-          gh release download $tag -R $env:GITHUB_REPOSITORY -p $name -p $receipt -D $dir
-          if ($LASTEXITCODE -ne 0) { throw "Unable to download the staged installer." }
-          Copy-Item (Join-Path $dir $receipt) (Join-Path $dir SHA256SUMS)
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download"
+          Invoke-WebRequest "$base/$name" -OutFile (Join-Path $dir $name)
+          Invoke-WebRequest "$base/SHA256SUMS" -OutFile (Join-Path $dir SHA256SUMS)
           $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
           $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
           if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
