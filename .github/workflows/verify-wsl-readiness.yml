@@ -58,6 +58,9 @@ jobs:
       - name: Check the installed workspace, materials, pairing and session layout
         shell: powershell
         run: |
+          $appearance='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+          if(!(Test-Path $appearance)){New-Item $appearance -Force | Out-Null}
+          New-ItemProperty $appearance -Name AppsUseLightTheme -Value 0 -PropertyType DWord -Force | Out-Null
           $app=Join-Path (Split-Path $env:SETUP_EXE) Capu.exe
           .\scripts\check-workspace.ps1 -Executable $app -ScreenshotDirectory "$env:RUNNER_TEMP\wsl-images" -SessionTitle $env:CAPU_TEST_SESSION_TITLE -Populated:("${{ matrix.arch }}" -eq 'x64')
       - name: Recognize the default Ubuntu distribution that already exists on this PC
