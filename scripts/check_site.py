@@ -119,9 +119,9 @@ const heroMessages = [], looksMessages = [];
 let view = component.renderVals();
 for (const arch of ["x64", "arm64"]) {
   const link = view.downloads.find(row => row.t.toLowerCase() === "windows 11 · " + arch);
-  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/windows-0.8.72-workspace-validation/Capu-0.8.72-windows-" + arch + "-setup.exe");
+  assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/desktop-0.8.72-preview.2/Capu-0.8.72-windows-" + arch + "-setup.exe");
 }
-assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/windows-0.8.72-workspace-validation');
+assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/desktop-0.8.72-preview.2');
 async function checkReleasePromotion() {
   const app = new Component();
   function release(version) {
@@ -132,7 +132,7 @@ async function checkReleasePromotion() {
   }
   release('0.8.71');
   await app.componentDidMount();
-  assert.equal(app.state.desktopTag, 'windows-0.8.72-workspace-validation');
+  assert.equal(app.state.desktopTag, 'desktop-0.8.72-preview.2');
   release('0.8.72');
   await app.componentDidMount();
   assert.equal(app.state.desktopTag, 'v0.8.72');
