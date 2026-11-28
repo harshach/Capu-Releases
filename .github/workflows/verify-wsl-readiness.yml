@@ -70,5 +70,11 @@ jobs:
           Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" | Select-Object Name, InstallState
           python .\scripts\read-setup-probe.py $env:SETUP_EXE
       - name: Open the managed Ubuntu setup in the installed WSL
+        env:
+          CAPU_TEST_REQUIRE_LOCAL: ${{ matrix.arch == 'x64' && 'yes' || 'no' }}
         shell: powershell
         run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode managed
+      - name: Discover the existing registered WSL 2 distribution
+        if: matrix.arch == 'x64'
+        shell: powershell
+        run: .\scripts\test-wsl-window.ps1 -Executable $env:SETUP_EXE -Mode ready -ExpectedDistribution Capu

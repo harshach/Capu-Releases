@@ -43,8 +43,13 @@ try {
     if($ExpectedDistribution) {
         $choose=Wait-Any $window @('Use an existing distribution')
         Press $choose
-        $item=Wait-Any $window @(("$ExpectedDistribution "+[char]0xb7+' WSL 2'),("$ExpectedDistribution "+[char]0xb7+' WSL 1'))
-        Write-Host "WSL picker found the existing registration: $($item.Current.Name)"
+        $picker=$window.FindFirst($scope::Descendants,[System.Windows.Automation.PropertyCondition]::new($element::ControlTypeProperty,[System.Windows.Automation.ControlType]::ComboBox))
+        $pattern=$picker.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+        $expectedName="$ExpectedDistribution "+[char]0xb7+' WSL 2'
+        if (!($pattern.GetCurrentSelection() | Where-Object {$_.Current.Name -eq $expectedName})) {
+            throw "The selection did not contain $expectedName"
+        }
+        Write-Host "The setup picker selected the existing registration: $expectedName"
     }
     if($Mode -eq 'managed') {
         Press $button
@@ -54,6 +59,11 @@ try {
         if($outcome -eq 'GitHub CLI (gh)') {
             $detail=Wait-Any $window @('Install gh','Sign in to GitHub','Install Git') 80
             Write-Host "Workspace tools inspected the new Linux account: $($detail.Current.Name)."
+            if ($detail.Current.Name -eq 'Install gh') { Press $detail }
+            $gh=Wait-Any $window @('Sign in to GitHub') 200
+            Write-Host "The wizard verified GitHub CLI installation and offered '$($gh.Current.Name)' for the Linux account."
+            python .\scripts\check-managed-session.py "$Executable"
+            if ($LASTEXITCODE) { throw 'Local Windows-to-WSL Session check failed.' }
         } else {
             $tech=Find-Name $window 'Technical details' $scope::Descendants
             $pattern=$null
@@ -64,7 +74,7 @@ try {
                     Write-Host ($label.Current.Name.Substring(0,[Math]::Min(2600,$label.Current.Name.Length)))
                 }
             }
-            if($outcome -notlike '*virtualization*' -and $outcome -notlike '*virtual machine*'){throw "Managed setup failed: $outcome"}
+            if($env:CAPU_TEST_REQUIRE_LOCAL -eq 'yes' -or ($outcome -notlike '*virtualization*' -and $outcome -notlike '*virtual machine*')){throw "Managed setup failed: $outcome"}
         }
     }
 }finally{
