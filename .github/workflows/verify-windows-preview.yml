@@ -3,7 +3,7 @@ on:
   push:
     branches: [verify/windows-installer-display-0.8.69]
 permissions:
-  contents: write  # GitHub only exposes draft releases to collaborators with push access.
+  contents: read
 jobs:
   display:
     strategy:
@@ -21,12 +21,15 @@ jobs:
       - name: Download the installer
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
         run: |
-          gh release download windows-0.8.69-workspaces.2 -R "$env:GITHUB_REPOSITORY" -p "*-windows-$env:ARCH-*-setup.exe" -p SHA256SUMS -D "$env:RUNNER_TEMP\capu-download"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tag = 'windows-0.8.69-workspaces.2'
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $dir = "$env:RUNNER_TEMP\capu-download"
+          [void](New-Item -Path $dir -ItemType Directory)
+          $name = "Capu-0.8.69-windows-$env:ARCH-workspaces-87a43d04-setup.exe"
+          Invoke-WebRequest "$base/$name" -OutFile (Join-Path $dir $name)
+          Invoke-WebRequest "$base/SHA256SUMS" -OutFile (Join-Path $dir SHA256SUMS)
           $installer = Get-ChildItem -LiteralPath $dir -Filter *.exe
           $sum = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer.FullName).Hash.ToLowerInvariant()
           if (!(Get-Content -LiteralPath (Join-Path $dir SHA256SUMS)).Contains("$sum  $($installer.Name)")) {
