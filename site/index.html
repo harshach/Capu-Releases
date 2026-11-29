@@ -398,7 +398,7 @@ a { color: #C4B5FD; text-decoration: none; } a:hover { color: #DDD6FE; }
     <h1 style="margin: 0; font-size: clamp(44px, 7vw, 88px); line-height: 0.98; font-weight: 800; letter-spacing: -0.045em; max-width: 980px; text-wrap: balance;">All your coding agents, in one calm place.</h1>
     <p style="margin: 0; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.55; color: rgba(243,245,251,0.74); max-width: 680px; text-wrap: pretty;">Capu is a desktop and iPhone home for any CLI coding agent: Claude Code, Codex, Gemini, Cursor, Amp, OpenCode or your own. Run them side by side, on every machine, and answer them the moment they need you, without hunting through terminal tabs.</p>
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <a href="https://github.com/harshach/Capu-Releases/releases/latest" style="height: 48px; padding: 0 22px; border-radius: 999px; display: flex; align-items: center; gap: 10px; background: #F3F5FB; color: #0B0B0D; font-size: 15.5px; font-weight: 600;" style-hover="background: #FFFFFF; color: #0B0B0D;"><svg width="15" height="18" sc-camel-view-box="0 0 17 20" fill="currentColor"><path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2.1-.9-3.4-.9C3.5 4.8 1.9 5.8 1 7.3c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9 1.6 0 2 .9 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-2.9-4.2zM11.6 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"></path></svg>Download for Mac</a>
+      <a href="{{ macDownload }}" style="height: 48px; padding: 0 22px; border-radius: 999px; display: flex; align-items: center; gap: 10px; background: #F3F5FB; color: #0B0B0D; font-size: 15.5px; font-weight: 600;" style-hover="background: #FFFFFF; color: #0B0B0D;"><svg width="15" height="18" sc-camel-view-box="0 0 17 20" fill="currentColor"><path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2.1-.9-3.4-.9C3.5 4.8 1.9 5.8 1 7.3c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.9 3.4-.9 1.6 0 2 .9 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-2.9-4.2zM11.6 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"></path></svg>Download for Mac</a>
       <a href="#download" style="height: 48px; padding: 0 22px; border-radius: 999px; display: flex; align-items: center; background: rgba(243,245,251,0.08); color: #F3F5FB; font-size: 15.5px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(243,245,251,0.12);" style-hover="background: rgba(243,245,251,0.13); color: #F3F5FB;">Linux and iPhone</a>
     </div>
   </section>
@@ -827,22 +827,45 @@ const LOOKS = {
   tinted: { t: "Tinted", g: { on: true, style: "tinted", panes: "solid", opacity: 50 }, d: "Glass tinted to your workspace colour. Content stays on solid panes." },
   full: { t: "Full", g: { on: true, style: "full", panes: "glass", opacity: 50 }, d: "Glass on panes too. Opt-in, and drops to Tinted on Low Power." }
 };
+const publishedTags = { mac: "v0.8.73", linux: "v0.8.73", x64: "v0.8.72", arm64: "v0.8.72" };
+function downloadVersion(tag) {
+  return tag.replace(/^(v|desktop-)/, "").split("-")[0];
+}
+function latestPlatformTags(releases, current) {
+  const tags = { ...current };
+  for (const entry of releases) {
+    if (!entry || entry.draft || entry.prerelease || !/^v\d+\.\d+\.\d+$/.test(entry.tag_name) || !Array.isArray(entry.assets)) continue;
+    const version = downloadVersion(entry.tag_name);
+    const files = new Set(entry.assets.filter(asset => asset && asset.state === "uploaded").map(asset => asset.name));
+    const packages = {
+      mac: [`Capu-${version}.dmg`],
+      linux: ["x86_64", "aarch64"].flatMap(cpu => [
+        `capu-desktop-${version}-linux-${cpu}.tar.gz`, `capu-desktop-bin-${version}-1-${cpu}.pkg.tar.zst`
+      ]),
+      x64: [`Capu-${version}-windows-x64-setup.exe`],
+      arm64: [`Capu-${version}-windows-arm64-setup.exe`]
+    };
+    for (const [platform, required] of Object.entries(packages)) {
+      if (entry.tag_name === tags[platform] || version.localeCompare(downloadVersion(tags[platform]), "en", { numeric: true }) < 0) continue;
+      if (required.every(name => files.has(name))) tags[platform] = entry.tag_name;
+    }
+  }
+  return tags;
+}
 class Component extends DCLogic {
-  state = { w: {}, playing: {}, heroLook: "tinted", look: "tinted", desktopVersion: "0.8.72", desktopTag: "v0.8.72" };
+  state = { w: {}, playing: {}, heroLook: "tinted", look: "tinted", downloadTags: publishedTags };
   async componentDidMount() {
     this.releaseRequest = new AbortController();
+    const { signal } = this.releaseRequest;
     try {
-      const response = await fetch("https://api.github.com/repos/harshach/Capu-Releases/releases/latest", { signal: this.releaseRequest.signal });
+      const response = await fetch("https://api.github.com/repos/harshach/Capu-Releases/releases?per_page=30", { signal });
       if (!response.ok) return;
-      const release = await response.json();
-      const match = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name);
-      if (!match || !Array.isArray(release.assets)) return;
-      const version = match[1];
-      if (release.tag_name === this.state.desktopTag || version.localeCompare(this.state.desktopVersion, "en", { numeric: true }) < 0) return;
-      const complete = ["x64", "arm64"].every(arch =>
-        release.assets.some(asset => asset.state === "uploaded" && asset.name === `Capu-${version}-windows-${arch}-setup.exe`));
-      if (complete && !this.releaseRequest.signal.aborted) this.setState({ desktopVersion: version, desktopTag: release.tag_name });
-    } catch {} // The last published installers are already linked.
+      const releases = await response.json();
+      if (signal.aborted || !Array.isArray(releases)) return;
+      const current = this.state.downloadTags;
+      const tags = latestPlatformTags(releases, current);
+      if (Object.keys(tags).some(platform => tags[platform] !== current[platform])) this.setState({ downloadTags: tags });
+    } catch {} // The last verified downloads are linked even when GitHub is unavailable.
   }
   _ifr = {};
   _lookTimers = {};
@@ -868,11 +891,11 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state;
     const release = "https://github.com/harshach/Capu-Releases/releases";
-    const preview = !st.desktopTag.startsWith("v");
-    const macDownload = preview ? release + "/latest" : release + "/download/" + st.desktopTag + "/Capu-" + st.desktopVersion + ".dmg";
-    const windowsInstaller = arch => `${release}/download/${st.desktopTag}/Capu-${st.desktopVersion}-windows-${arch}-setup.exe`;
+    const tags = st.downloadTags;
+    const macDownload = tags.mac.startsWith("v") ? `${release}/download/${tags.mac}/Capu-${downloadVersion(tags.mac)}.dmg` : release + "/latest";
+    const windowsInstaller = arch => `${release}/download/${tags[arch]}/Capu-${downloadVersion(tags[arch])}-windows-${arch}-setup.exe`;
     return {
-      heroRef: this.refFor("hero"), heroSrc: RES("appCanvas", "Capu.dc.html") + "#bare=1", heroFrame: this.frame("hero", 800).replace("background:#121314;", "background:transparent;"),
+      macDownload, heroRef: this.refFor("hero"), heroSrc: RES("appCanvas", "Capu.dc.html") + "#bare=1", heroFrame: this.frame("hero", 800).replace("background:#121314;", "background:transparent;"),
       heroIfr: this.ifrRef("hero"), heroLoad: () => this.sendLook("hero", st.heroLook),
       heroLooks: [["classic", "Classic"], ["tinted", "Liquid Glass"]].map(([k, t]) => ({ t, selected: st.heroLook === k, pick: () => { this.setState({ heroLook: k }); this.sendLook("hero", k); }, css: this.segCss(st.heroLook === k) })),
       looksRef: this.refFor("looks"), looksFrame: this.frame("looks", 800).replace("background:#121314;", "background:transparent;"),
@@ -1010,7 +1033,13 @@ class Component extends DCLogic {
         ["Layouts that follow you", "Save a layout once and every session opens with it. Hidden blocks come back next time.", "#FCD34D"],
         ["Updates without the fuss", "A glowing button when a new version is ready, a quick restart, and a friendly note on what changed.", "#5EEAD4"]
       ].map(([t, d, c]) => ({ t, d, bar: "display:block;width:28px;height:4px;border-radius:999px;margin-bottom:8px;background:" + c + ";" })),
-      downloads: [["Download for Mac", "Apple silicon · macOS 27+", true, macDownload], ["Linux", preview ? "Preview · tar.gz and Arch packages" : "tar.gz · Arch packages", false, release + "/tag/" + st.desktopTag], ["Windows 11 · x64", preview ? "Intel or AMD · preview installer" : "Intel or AMD · installer", false, windowsInstaller("x64")], ["Windows 11 · ARM64", preview ? "Arm-based PCs · preview installer" : "Arm-based PCs · installer", false, windowsInstaller("arm64")], ["iPhone", "TestFlight · release notes", false]].map(([t, sub, pri, href = release + "/latest"]) => ({ t, sub, href,
+      downloads: [
+        ["Download for Mac", "Apple silicon · macOS 27+", true, macDownload],
+        ["Linux", "tar.gz · Arch packages", false, release + "/tag/" + tags.linux],
+        ["Windows 11 · x64", "Intel or AMD · preview installer", false, windowsInstaller("x64")],
+        ["Windows 11 · ARM64", "Arm-based PCs · preview installer", false, windowsInstaller("arm64")],
+        ["iPhone", "TestFlight · release notes", false]
+      ].map(([t, sub, pri, href = release + "/latest"]) => ({ t, sub, href,
         css: "min-height:54px;padding:8px 20px;box-sizing:border-box;border-radius:16px;display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:15px;font-weight:650;" + (pri ? "background:#17151F;color:#FFFFFF;" : "background:rgba(23,21,31,0.07);color:#17151F;box-shadow:inset 0 0 0 1px rgba(23,21,31,0.12);"),
         subCss: "font-size:12px;font-weight:500;opacity:" + (pri ? 0.65 : 0.6) + ";" }))
     };
