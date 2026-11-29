@@ -121,25 +121,36 @@ for (const arch of ["x64", "arm64"]) {
   const link = view.downloads.find(row => row.t.toLowerCase() === "windows 11 · " + arch);
   assert.equal(link?.href, "https://github.com/harshach/Capu-Releases/releases/download/v0.8.72/Capu-0.8.72-windows-" + arch + "-setup.exe");
 }
-assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/v0.8.72');
-assert.equal(view.downloads.find(row => row.t === 'Download for Mac').href, 'https://github.com/harshach/Capu-Releases/releases/download/v0.8.72/Capu-0.8.72.dmg');
+assert.equal(view.downloads.find(row => row.t === 'Linux').href, 'https://github.com/harshach/Capu-Releases/releases/tag/v0.8.73');
+assert.equal(view.macDownload, 'https://github.com/harshach/Capu-Releases/releases/download/v0.8.73/Capu-0.8.73.dmg');
+assert.equal(view.downloads.find(row => row.t === 'Download for Mac').href, view.macDownload);
 async function checkReleasePromotion() {
   const app = new Component();
-  app.state.desktopTag = 'desktop-0.8.72-preview.2';
-  assert.ok(app.renderVals().downloads.find(row => row.t === 'Download for Mac').href.endsWith('/latest'));
-  function release(version) {
-    globalThis.fetch = async () => ({ ok: true, json: async () => ({
-      tag_name: 'v'+version,
-      assets: ['x64','arm64'].map(arch=>({state:'uploaded',name:'Capu-'+version+'-windows-'+arch+'-setup.exe'}))
-    }) });
+  function release(v, names, flags = {}) {
+    return { tag_name: 'v' + v, assets: names.map(name => ({ state: 'uploaded', name: name.replace('{v}', v) })), ...flags };
   }
-  release('0.8.71');
+  const mac = 'Capu-{v}.dmg', x64 = 'Capu-{v}-windows-x64-setup.exe', arm64 = 'Capu-{v}-windows-arm64-setup.exe';
+  const linux = ['x86_64', 'aarch64'].flatMap(cpu => ['capu-desktop-{v}-linux-'+cpu+'.tar.gz','capu-desktop-bin-{v}-1-'+cpu+'.pkg.tar.zst']);
+  app.state.downloadTags = { ...publishedTags, mac: 'desktop-0.8.73-preview.2' };
+  assert.ok(app.renderVals().macDownload.endsWith('/latest'));
+  const records = [release('0.8.100', [x64]), release('0.8.99', [x64, arm64]), release('0.8.75', linux),
+    release('0.8.74', [mac], { prerelease: true }), release('0.8.73', [mac]),
+    release('0.8.76', linux.slice(1)), release('1.0.0', [mac, x64], { draft: true }),
+    release('0.8.101', [], { assets: [{ state: 'new', name: 'Capu-0.8.101-windows-x64-setup.exe' }] }),
+    release('0.8.71', [mac, ...linux, x64, arm64])];
+  globalThis.fetch = async () => ({ ok: true, json: async () => records });
   await app.componentDidMount();
-  assert.equal(app.state.desktopTag, 'desktop-0.8.72-preview.2');
-  release('0.8.72');
+  const expected = { mac: 'v0.8.73', linux: 'v0.8.75', x64: 'v0.8.100', arm64: 'v0.8.99' };
+  assert.deepEqual(app.state.downloadTags, expected);
+  assert.ok(app.renderVals().downloads.find(row => row.t === 'Windows 11 · x64').href.endsWith('/v0.8.100/Capu-0.8.100-windows-x64-setup.exe'));
+  assert.ok(app.renderVals().downloads.find(row => row.t === 'Windows 11 · ARM64').href.endsWith('/v0.8.99/Capu-0.8.99-windows-arm64-setup.exe'));
+  assert.ok(app.renderVals().macDownload.endsWith('/v0.8.73/Capu-0.8.73.dmg'));
+  globalThis.fetch = async () => { throw new Error('offline'); };
   await app.componentDidMount();
-  assert.equal(app.state.desktopTag, 'v0.8.72');
-  assert.ok(app.renderVals().downloads.find(row=>row.t==='Windows 11 · x64').href.includes('/download/v0.8.72/'));
+  assert.deepEqual(app.state.downloadTags, expected);
+  globalThis.fetch = async () => ({ ok: true, json: async () => { app.componentWillUnmount(); return [release('1.0.2', [mac])]; } });
+  await app.componentDidMount();
+  assert.deepEqual(app.state.downloadTags, expected);
 }
 checkReleasePromotion().catch(error => { console.error(error); process.exitCode=1; });
 assert.equal(view.heroSrc, window.__resources.appCanvas + '#bare=1');
